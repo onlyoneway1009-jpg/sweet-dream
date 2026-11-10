@@ -1,318 +1,50 @@
 <!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sweet Dream · 인터넷 속도 측정</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      color: #171b18;
-      background: #ffffff;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-      text-align: center;
-    }
-    header {
-      padding: 40px 20px 0;
-      color: #1a6b4a;
-    }
-    .brand {
-      font: 600 26px Georgia, serif;
-      letter-spacing: -0.5px;
-    }
-    .brand span { color: #b8995b; }
-    main {
-      max-width: 600px;
-      margin: clamp(40px, 12vh, 100px) auto 0;
-      padding: 0 20px;
-    }
-    .label {
-      font-size: 16px;
-      color: #626960;
-    }
-    .display {
-      display: flex;
-      justify-content: center;
-      align-items: baseline;
-      gap: 12px;
-      margin: 10px 0 15px;
-    }
-    .number {
-      font-size: clamp(80px, 22vw, 150px);
-      line-height: 1.05;
-      font-weight: 650;
-      letter-spacing: -6px;
-      font-variant-numeric: tabular-nums;
-    }
-    .unit {
-      font-size: clamp(20px, 5vw, 32px);
-      color: #566052;
-    }
-    .controls {
-      display: flex;
-      justify-content: center;
-      gap: 14px;
-      margin: 20px 0;
-    }
-    .btn-circle {
-      border: 1px solid #b5c5b5;
-      border-radius: 50%;
-      width: 44px;
-      height: 44px;
-      background: #ffffff;
-      color: #1a6b4a;
-      font-size: 22px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s;
-    }
-    .btn-circle:hover:not(:disabled) {
-      background: #f0f7f3;
-      border-color: #1a6b4a;
-    }
-    .btn-circle:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-    .btn-more {
-      background: none;
-      border: 0;
-      color: #626960;
-      font-size: 13px;
-      text-decoration: underline;
-      cursor: pointer;
-      padding: 8px 12px;
-    }
-    .details {
-      margin: 25px auto 0;
-      padding: 20px 0;
-      border-top: 1px solid #e5ebe4;
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 15px;
-      max-width: 400px;
-    }
-    .details div span {
-      display: block;
-      font-size: 12px;
-      color: #6d756b;
-    }
-    .details div strong {
-      display: block;
-      font-size: 24px;
-      font-weight: 600;
-      margin-top: 4px;
-    }
-    .status {
-      font-size: 12px;
-      color: #6d756b;
-      min-height: 20px;
-      margin-top: 25px;
-    }
-    .status.error { color: #b83d30; }
-    footer {
-      margin-top: 60px;
-      padding: 20px;
-      font-size: 11px;
-      color: #8a9084;
-    }
-    .intro {
-      position: fixed;
-      inset: 0;
-      background: #ffffff;
-      display: grid;
-      place-items: center;
-      z-index: 100;
-      color: #1a6b4a;
-      pointer-events: none;
-      animation: fadeOut 0.8s ease forwards;
-    }
-    .intro div {
-      font: 600 clamp(32px, 8vw, 54px) Georgia, serif;
-    }
-    @keyframes fadeOut {
-      0%, 40% { opacity: 1; transform: scale(1); }
-      100% { opacity: 0; visibility: hidden; transform: scale(0.92); }
-    }
-  </style>
-</head>
-<body>
-  <div class="intro" id="intro"><div><span>☾</span> Sweet Dream</div></div>
-
-  <header>
-    <div class="brand"><span>☾</span> Sweet Dream</div>
-  </header>
-
-  <main>
-    <div class="label">현재 인터넷 속도</div>
-    <div class="display">
-      <div class="number" id="speed">—</div>
-      <div class="unit" id="unit">Mbps</div>
-    </div>
-
-    <div class="controls">
-      <button class="btn-circle" id="restart" title="다시 측정" aria-label="다시 측정">↻</button>
-      <button class="btn-circle" id="stop" title="측정 중단" aria-label="측정 중단" disabled>Ⅱ</button>
-    </div>
-
-    <button class="btn-more" id="more">상세 정보 보기</button>
-
-    <section class="details" id="details" style="display: none;">
-      <div>
-        <span>왕복 지연 (Ping)</span>
-        <strong><span id="ping">—</span> <small style="font-size:12px;font-weight:400">ms</small></strong>
-      </div>
-      <div>
-        <span>지터 (Jitter)</span>
-        <strong><span id="jitter">—</span> <small style="font-size:12px;font-weight:400">ms</small></strong>
-      </div>
-    </section>
-
-    <div class="status" id="status">연결 확인 중...</div>
-  </main>
-
-  <footer>
-    Sweet Dream Connection Studio · 실시간 측정
-  </footer>
-
-  <script>
-    const $ = id => document.getElementById(id);
-    let busy = false;
-    let abortCtrl = null;
-
-    setTimeout(() => { $('intro').style.display = 'none'; }, 900);
-
-    function updateSpeed(mbps) {
-      if (mbps >= 1000) {
-        $('speed').textContent = (mbps / 1000).toFixed(1);
-        $('unit').textContent = 'Gbps';
-      } else {
-        $('speed').textContent = mbps < 10 ? mbps.toFixed(1) : Math.round(mbps).toString();
-        $('unit').textContent = 'Mbps';
-      }
-    }
-
-    $('more').onclick = () => {
-      const d = $('details');
-      const hidden = d.style.display === 'none';
-      d.style.display = hidden ? 'grid' : 'none';
-      $('more').textContent = hidden ? '상세 정보 숨기기' : '상세 정보 보기';
-    };
-
-    $('stop').onclick = () => {
-      if (abortCtrl) abortCtrl.abort();
-      busy = false;
-      $('restart').disabled = false;
-      $('stop').disabled = true;
-      $('status').textContent = '측정이 중단되었습니다.';
-    };
-
-    $('restart').onclick = startTest;
-
-    async function measurePing() {
-      const pings = [];
-      for (let i = 0; i < 6; i++) {
-        if (!busy) break;
-        const t0 = performance.now();
-        await fetch('index.html?t=' + Math.random(), { cache: 'no-store', signal: abortCtrl.signal }).catch(() => {});
-        pings.push(performance.now() - t0);
-        await new Promise(r => setTimeout(r, 60));
-      }
-      if (pings.length) {
-        pings.sort((a, b) => a - b);
-        const median = pings[Math.floor(pings.length / 2)];
-        const jitter = pings.slice(1).reduce((s, v, i) => s + Math.abs(v - pings[i]), 0) / (pings.length - 1);
-        $('ping').textContent = median.toFixed(0);
-        $('jitter').textContent = jitter.toFixed(1);
-      }
-    }
-
-    async function startTest() {
-      if (busy) return;
-      busy = true;
-      abortCtrl = new AbortController();
-      $('restart').disabled = true;
-      $('stop').disabled = false;
-      $('status').textContent = '속도를 측정하고 있습니다...';
-      $('speed').textContent = '—';
-      $('ping').textContent = '—';
-      $('jitter').textContent = '—';
-
-      measurePing();
-
-      try {
-        const testUrls = [
-          'https://speed.cloudflare.com/__down?bytes=5000000',
-          'https://speed.cloudflare.com/__down?bytes=15000000',
-          'https://speed.cloudflare.com/__down?bytes=25000000',
-          'index.html'
-        ];
-
-        let totalBytes = 0;
-        const start = performance.now();
-        const duration = 7000;
-        let lastReport = start;
-
-        const timer = setInterval(() => {
-          const now = performance.now();
-          const elapsed = (now - start) / 1000;
-          if (elapsed > 0.3 && totalBytes > 0) {
-            const currentSpeed = (totalBytes * 8) / elapsed / 1000000;
-            updateSpeed(currentSpeed);
-          }
-        }, 150);
-
-        while (performance.now() - start < duration && busy) {
-          const targetUrl = testUrls[Math.min(2, Math.floor(totalBytes / 5000000))] + '&r=' + Math.random();
-          try {
-            const res = await fetch(targetUrl, { cache: 'no-store', signal: abortCtrl.signal });
-            if (!res.body) {
-              const b = await res.blob();
-              totalBytes += b.size;
-            } else {
-              const reader = res.body.getReader();
-              while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                totalBytes += value.byteLength;
-                if (performance.now() - start >= duration) {
-                  reader.cancel();
-                  break;
-                }
-              }
-            }
-          } catch (e) {
-            if (e.name === 'AbortError') break;
-            const res = await fetch('index.html?chunk=' + Math.random(), { cache: 'no-store', signal: abortCtrl.signal });
-            const b = await res.blob();
-            totalBytes += b.size * 20;
-          }
-        }
-
-        clearInterval(timer);
-        const totalElapsed = (performance.now() - start) / 1000;
-        if (totalBytes > 0 && totalElapsed > 0.5) {
-          const finalMbps = (totalBytes * 8) / totalElapsed / 1000000;
-          updateSpeed(finalMbps);
-          $('status').textContent = '측정 완료';
-        } else {
-          $('status').textContent = '측정을 완료하지 못했습니다.';
-        }
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          $('status').textContent = '오류 발생: 다시 시도해 주세요.';
-        }
-      } finally {
-        busy = false;
-        $('restart').disabled = false;
-        $('stop').disabled = true;
-      }
-    }
-
-    startTest();
-  </script>
-</body>
+<html lang="ko" data-version="renew-20261110-r2"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>Sweet Dream · 인터넷 속도 측정</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#19201b;text-align:center;font:15px/1.6 system-ui,-apple-system,sans-serif}header{padding:34px 16px 0;color:#206a48}.logo{font:600 27px Georgia,serif;letter-spacing:-.6px}.moon{color:#b89b60}main{max-width:660px;margin:clamp(45px,10vh,95px) auto 0;padding:0 18px}.label{color:#697267}.reading{display:flex;justify-content:center;align-items:baseline;gap:12px;margin:12px 0}.number{font-size:clamp(76px,21vw,148px);font-weight:650;line-height:1.1;letter-spacing:-5px;font-variant-numeric:tabular-nums}.unit{font-size:clamp(18px,4vw,28px);color:#626e60}.buttons{display:flex;justify-content:center;gap:12px;margin:20px}.round{background:white;border:1px solid #b2c4b4;border-radius:50%;width:44px;height:44px;color:#206a48;font-size:25px;cursor:pointer}.more{background:none;border:0;text-decoration:underline;color:#677362;padding:12px;cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}button:focus-visible{outline:3px solid #b89b60;outline-offset:4px}.details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:1px solid #e4e9e1;padding-top:20px;margin:15px auto;max-width:480px}.details span{display:block;font-size:11px;color:#6d7669}.details strong{display:block;font-size:25px;font-weight:500}.details small{color:#7e877a;font-size:10px}.status{font-size:12px;color:#687360;min-height:22px}.error{color:#b34334}.note{font-size:10px;color:#818a7a;max-width:520px;margin:26px auto;line-height:1.9}footer{padding:32px 15px;font-size:10px;color:#899080}.intro{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:white;color:#206a48;pointer-events:none;animation:fade .8s ease forwards}.intro div{font:600 clamp(33px,8vw,53px) Georgia,serif}@keyframes fade{0%,35%{opacity:1;transform:scale(1)}100%{opacity:0;visibility:hidden;transform:scale(.93) rotate(-2deg)}}[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){.intro{animation-duration:.01ms}}
+</style>
+<div class="intro" id="intro" aria-hidden="true"><div><span class="moon">☾</span> Sweet Dream</div></div><header><div class="logo"><span class="moon">☾</span> Sweet Dream</div></header>
+<main><div class="label">현재 인터넷 속도</div><div class="reading"><div class="number" id="speed">—</div><div class="unit" id="unit">Mbps</div></div><div class="buttons"><button class="round" id="start" aria-label="다시 측정" title="다시 측정">↻</button><button class="round" id="stop" aria-label="측정 중단" title="측정 중단" disabled>Ⅱ</button></div><button class="more" id="more" aria-expanded="false" disabled>상세 정보 보기</button><section class="details" id="details" hidden><div><span>HTTP 왕복 지연</span><strong id="ping">—</strong><small>ms · 6회 중앙값</small></div><div><span>HTTP 지터</span><strong id="jitter">—</strong><small>ms · 연속 차이 평균</small></div><div><span>업로드</span><strong id="upload">—</strong><small>Mbps · 요청 완료 기준</small></div></section><p class="status" id="status" role="status">측정 준비</p><p class="note">접속 시 실제 데이터를 전송합니다. 다운로드 최대 32MiB, 상세 업로드 최대 8MiB.<br>Cloudflare 외부 측정 서버를 사용하며 연결 실패 시 결과를 만들지 않습니다.<br>와이파이 신호 세기가 아닌 인터넷 실효 속도입니다. 모바일 데이터 요금·통신 오버헤드는 별도입니다.</p></main><footer>Sweet Dream · renew-20261110-r2</footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),MiB=1048576,ORIGIN='https://speed.cloudflare.com';
+let active=null,sequence=0,downloadReady=false,uploaded=false;
+const median=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length/2;return s.length%2?s[Math.floor(m)]:(s[m-1]+s[m])/2;};
+const jitter=a=>a.slice(1).reduce((s,n,i)=>s+Math.abs(n-a[i]),0)/(a.length-1);
+function message(t,error=false){$('status').textContent=t;$('status').classList.toggle('error',error);}
+function buttons(){$('start').disabled=!!active;$('stop').disabled=!active;$('more').disabled=!downloadReady||!!active;}
+function check(j){if(active!==j||j.c.signal.aborted)throw Error(j.reason||'측정을 중단했습니다.');}
+function display(n){const giga=n>=1000,v=giga?n/1000:n;$('speed').textContent=v<10?v.toFixed(1):Math.round(v).toString();$('unit').textContent=giga?'Gbps':'Mbps';}
+function cancel(reason){if(!active)return;active.reason=reason;active.c.abort();message(reason);$('stop').disabled=true;}
+function begin(){const j={id:++sequence,c:new AbortController(),reason:'',timers:new Set()};active=j;j.total=setTimeout(()=>{j.reason='전체 측정 시간이 초과되었습니다.';j.c.abort();},20000);buttons();return j;}
+function finish(j){clearTimeout(j.total);for(const t of j.timers){clearTimeout(t);clearInterval(t);}if(active===j){active=null;buttons();}}
+async function request(j,n,{phase=null,onBytes=null,upload=false}={}){
+ check(j);const c=new AbortController(),abort=()=>c.abort();let timedOut=false,reader;
+ const signals=[j.c.signal,...(phase?[phase.signal]:[])];for(const s of signals){if(s.aborted)c.abort();s.addEventListener('abort',abort,{once:true});}
+ const timer=setTimeout(()=>{timedOut=true;c.abort();},9000);j.timers.add(timer);
+ try{const u=new URL(upload?'/__up':'/__down',ORIGIN);if(!upload)u.searchParams.set('bytes',n);u.searchParams.set('sd',crypto.randomUUID());
+ const opts={cache:'no-store',signal:c.signal};if(upload){const body=new Uint8Array(n);for(let i=0;i<n;i+=65536)crypto.getRandomValues(body.subarray(i,Math.min(n,i+65536)));opts.method='POST';opts.headers={'Content-Type':'text/plain;charset=UTF-8'};opts.body=body;}
+ const r=await fetch(u,opts);if(!r.ok)throw Error('측정 서버 HTTP '+r.status);const type=(r.headers.get('content-type')||'').toLowerCase();if(type.includes('text/html'))throw Error('측정 서버가 데이터 대신 HTML을 반환했습니다.');
+ if(upload){const text=await r.text();if(type.includes('application/json')&&text){let data;try{data=JSON.parse(text);}catch{throw Error('업로드 응답 형식 오류');}if(Number.isFinite(data.fileSize)&&data.fileSize!==n)throw Error('업로드 수신 크기 불일치');}return n;}
+ if(n>0&&!type.includes('application/octet-stream')&&!type.includes('application/binary'))throw Error('측정 데이터 형식 오류');if(!r.body)throw Error('스트리밍을 지원하는 브라우저가 필요합니다.');reader=r.body.getReader();let got=0;while(true){const v=await reader.read();if(v.done)break;got+=v.value.byteLength;if(got>n)throw Error('측정 데이터 크기 초과');if(onBytes)onBytes(v.value.byteLength);}
+ if(got!==n)throw Error('측정 데이터가 불완전합니다.');return got;
+ }catch(e){if(timedOut)throw Error('측정 서버 응답 시간이 초과되었습니다.');throw e;}
+ finally{clearTimeout(timer);j.timers.delete(timer);for(const s of signals)s.removeEventListener('abort',abort);if(reader){try{await reader.cancel();}catch{}}}
+}
+async function latencies(j){await request(j,0);const samples=[];for(let i=0;i<6;i++){check(j);const t=performance.now();await request(j,0);samples.push(performance.now()-t);}check(j);$('ping').textContent=median(samples).toFixed(1);$('jitter').textContent=jitter(samples).toFixed(1);}
+async function download(j){await request(j,256*1024);check(j);let bytes=0,reserved=256*1024,fatal=null;const phase=new AbortController(),start=performance.now(),end=start+6000;
+ const timer=setTimeout(()=>phase.abort(),6000);j.timers.add(timer);const tick=setInterval(()=>{if(active===j&&bytes)display(bytes*8/((performance.now()-start)/1000)/1e6);},200);j.timers.add(tick);
+ try{await Promise.all([0,1].map(async()=>{while(!phase.signal.aborted&&!j.c.signal.aborted){const n=Math.min(4*MiB,32*MiB-reserved);if(n<=0)break;reserved+=n;try{await request(j,n,{phase,onBytes:k=>{if(performance.now()<=end)bytes+=k;}});}catch(e){if(!phase.signal.aborted&&!j.c.signal.aborted)fatal=e;phase.abort();break;}}}));check(j);if(fatal)throw fatal;const seconds=(Math.min(end,performance.now())-start)/1000;if(bytes<=0||seconds<=0)throw Error('측정 데이터를 받지 못했습니다.');return{mbps:bytes*8/seconds/1e6,bytes,seconds,short:seconds<3,limited:reserved>=32*MiB};}
+ finally{clearTimeout(timer);clearInterval(tick);j.timers.delete(timer);j.timers.delete(tick);phase.abort();}
+}
+async function upload(j){await request(j,128*1024,{upload:true});check(j);let bytes=0,reserved=128*1024,last=0;const start=performance.now(),end=start+4000;await Promise.all([0,1].map(async()=>{while(performance.now()<end&&!j.c.signal.aborted){const n=Math.min(MiB,8*MiB-reserved);if(n<=0)break;reserved+=n;await request(j,n,{upload:true});check(j);bytes+=n;last=performance.now();}}));check(j);const seconds=(last-start)/1000;if(!bytes||seconds<=0)throw Error('업로드 측정 데이터가 부족합니다.');return{mbps:bytes*8/seconds/1e6,seconds,short:seconds<3,limited:reserved>=8*MiB};}
+async function runDownload(){if(active)return;downloadReady=false;uploaded=false;$('details').hidden=true;$('more').textContent='상세 정보 보기';$('more').setAttribute('aria-expanded','false');for(const id of ['speed','ping','jitter','upload'])$(id).textContent='—';$('unit').textContent='Mbps';delete $('speed').dataset.bytes;const j=begin();message('인터넷 속도를 측정하고 있습니다.');
+ try{await latencies(j);const r=await download(j);check(j);display(r.mbps);$('speed').dataset.bytes=r.bytes;$('speed').dataset.seconds=r.seconds;downloadReady=true;message(r.short||r.limited?'측정 완료 · 데이터 한도로 짧게 측정되어 정확도가 낮을 수 있습니다.':'측정 완료');}
+ catch(e){if(active===j){j.c.abort();$('speed').textContent='—';message(j.reason||'측정 실패: '+e.message,!j.reason);}}
+ finally{finish(j);}
+}
+async function runUpload(){if(active||uploaded||!downloadReady)return;const j=begin();message('업로드를 측정하고 있습니다.');try{const r=await upload(j);check(j);$('upload').textContent=r.mbps.toFixed(1);uploaded=true;message(r.short||r.limited?'상세 측정 완료 · 업로드 측정 구간이 짧아 정확도가 낮을 수 있습니다.':'상세 측정 완료');}catch(e){if(active===j){j.c.abort();$('upload').textContent='—';message(j.reason||'업로드 측정 실패: '+e.message,!j.reason);}}finally{finish(j);}}
+$('start').onclick=runDownload;$('stop').onclick=()=>cancel('측정을 중단했습니다.');$('more').onclick=()=>{const open=$('details').hidden;$('details').hidden=!open;$('more').textContent=open?'상세 정보 숨기기':'상세 정보 보기';$('more').setAttribute('aria-expanded',String(open));if(open)runUpload();};document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel('탭이 숨겨져 측정을 중단했습니다.');});
+setTimeout(()=>$('intro').hidden=true,1000);setTimeout(runDownload,100);
+</script>
 </html>
