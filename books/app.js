@@ -276,6 +276,121 @@
     );
   }
 
+  /* 이 책의 줄거리 · 전체 흐름 — 파트별 세로 타임라인 */
+  function buildStory(post) {
+    var s = post.story;
+    if (!s || !Array.isArray(s.items) || !s.items.length) return null;
+    var section = h(
+      "section",
+      { class: "section", "aria-labelledby": "storyTitle" },
+      h("p", { class: "section-eyebrow reveal", text: s.eyebrow || "BOOK OUTLINE" }),
+      h("h2", { class: "section-title reveal", id: "storyTitle", text: s.heading || "이 책의 줄거리 · 전체 흐름" })
+    );
+    if (s.lead) section.appendChild(h("p", { class: "story-lead reveal", text: s.lead }));
+
+    var ol = h("ol", { class: "story" });
+    s.items.forEach(function (item, idx) {
+      var li = h("li", { class: "story__item reveal" });
+      li.style.setProperty("--reveal-delay", Math.min(idx, 3) * 60 + "ms");
+      li.appendChild(h("span", { class: "story__dot", "aria-hidden": "true" }));
+
+      var card = h("div", { class: "story__card" });
+      if (item.part) card.appendChild(h("span", { class: "story__part", text: item.part }));
+      card.appendChild(h("h3", { class: "story__title", text: item.title || "" }));
+
+      if (Array.isArray(item.toc) && item.toc.length) {
+        var toc = h("ul", { class: "story__toc", "aria-label": "이 파트의 목차" });
+        item.toc.forEach(function (t) {
+          toc.appendChild(h("li", { text: t }));
+        });
+        card.appendChild(toc);
+      }
+
+      if (item.summary) card.appendChild(h("p", { class: "story__summary", text: item.summary }));
+      if (item.takeaway) {
+        card.appendChild(
+          h(
+            "p",
+            { class: "story__takeaway" },
+            h("span", { class: "story__takeaway-tag", text: "한 줄 정리" }),
+            h("span", { class: "story__takeaway-text", text: item.takeaway })
+          )
+        );
+      }
+      li.appendChild(card);
+      ol.appendChild(li);
+    });
+    section.appendChild(ol);
+    return section;
+  }
+
+  function buildLawCell(kind, tag, title, desc) {
+    var cell = h("div", { class: "lawcell lawcell--" + kind });
+    cell.appendChild(h("span", { class: "lawcell__tag", text: tag }));
+    cell.appendChild(h("strong", { class: "lawcell__title", text: title || "" }));
+    if (desc) cell.appendChild(h("span", { class: "lawcell__desc", text: desc }));
+    return cell;
+  }
+
+  /* 4가지 법칙 한눈에 보기 — 좋은 습관 만들기 vs 나쁜 습관 깨기 2열 비교 */
+  function buildLawsBoard(post) {
+    var lb = post.lawsBoard;
+    if (!lb || !Array.isArray(lb.rows) || !lb.rows.length) return null;
+    var section = h(
+      "section",
+      { class: "section", "aria-labelledby": "lawsBoardTitle" },
+      h("p", { class: "section-eyebrow reveal", text: lb.eyebrow || "4 LAWS CHEAT SHEET" }),
+      h("h2", { class: "section-title reveal", id: "lawsBoardTitle", text: lb.heading || "4가지 법칙 한눈에 보기" })
+    );
+    if (lb.sub) section.appendChild(h("p", { class: "lawboard__sub reveal", text: lb.sub }));
+
+    var board = h("div", { class: "lawboard" });
+    lb.rows.forEach(function (row, idx) {
+      var card = h("div", { class: "lawrow reveal" });
+      card.style.setProperty("--reveal-delay", idx * 50 + "ms");
+      card.appendChild(
+        h(
+          "div",
+          { class: "lawrow__head" },
+          h("span", { class: "lawrow__no", text: row.law || "" }),
+          row.stage ? h("span", { class: "lawrow__stage", text: row.stage + " 단계" }) : null
+        )
+      );
+      var grid = h("div", { class: "lawrow__grid" });
+      grid.appendChild(buildLawCell("good", lb.goodLabel || "좋은 습관 · 만들기", row.good, row.goodDesc));
+      grid.appendChild(buildLawCell("bad", lb.badLabel || "나쁜 습관 · 깨기", row.bad, row.badDesc));
+      card.appendChild(grid);
+      board.appendChild(card);
+    });
+    section.appendChild(board);
+    return section;
+  }
+
+  /* 이런 분께 추천해요 */
+  function buildRecommend(post) {
+    var r = post.recommend;
+    if (!r || !Array.isArray(r.items) || !r.items.length) return null;
+    var section = h(
+      "section",
+      { class: "section", "aria-labelledby": "recoTitle" },
+      h("p", { class: "section-eyebrow reveal", text: r.eyebrow || "FOR YOU" }),
+      h("h2", { class: "section-title reveal", id: "recoTitle", text: r.heading || "이런 분께 추천해요" })
+    );
+    var ul = h("ul", { class: "reco" });
+    r.items.forEach(function (text) {
+      ul.appendChild(
+        h(
+          "li",
+          { class: "reco__item reveal" },
+          h("span", { class: "reco__mark", "aria-hidden": "true" }, icon("check")),
+          h("span", { class: "reco__text", text: text })
+        )
+      );
+    });
+    section.appendChild(ul);
+    return section;
+  }
+
   function buildPoints(post) {
     if (!Array.isArray(post.points) || !post.points.length) return null;
     var section = h(
@@ -310,6 +425,16 @@
           ul.appendChild(h("li", null, h("strong", { text: law.label || "" }), h("span", { text: law.example || "" })));
         });
         li.appendChild(ul);
+      }
+      if (pt.example) {
+        li.appendChild(
+          h(
+            "p",
+            { class: "point__example" },
+            h("span", { class: "point__example-tag", "aria-hidden": "true", text: "예" }),
+            h("span", { class: "point__example-text", text: pt.example })
+          )
+        );
       }
       ol.appendChild(li);
     });
@@ -486,7 +611,10 @@
       h("hr", { class: "rule reveal" }),
       buildIntro(post),
       buildBook(post),
+      buildStory(post),
       buildPoints(post),
+      buildLawsBoard(post),
+      buildRecommend(post),
       buildChecklist(post),
       buildClosing(post),
       buildWallpaper(post),
