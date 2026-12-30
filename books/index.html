@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sweet Dream Book's — 하루 한 권, 좋은 문장 한 줄</title>
+  <meta name="description" content="Sweet Dream Book's — 하루 한 권 자기계발서의 핵심 3줄 정리와 오늘의 명언 배경화면을 매일 한 편씩 만나는 서재.">
+  <meta name="theme-color" content="#0D0F0F">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sweet Dream Book's — 하루 한 권, 좋은 문장 한 줄">
+  <meta property="og:description" content="하루 한 권 자기계발서의 핵심 3줄 정리와 오늘의 명언 배경화면. 오늘부터 DAY 01.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#article">본문으로 건너뛰기</a>
+
+  <!-- ── 아이콘 스프라이트 (외부 아이콘 패키지 없이 인라인 SVG만 사용) ───────── -->
+  <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-list" viewBox="0 0 24 24">
+      <path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11"/>
+      <circle cx="4.6" cy="6.5" r="1.15" fill="currentColor" stroke="none"/>
+      <circle cx="4.6" cy="12" r="1.15" fill="currentColor" stroke="none"/>
+      <circle cx="4.6" cy="17.5" r="1.15" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4.5v10.2M12 14.7l-4.1-4.1M12 14.7l4.1-4.1M5 19.2h14"/>
+    </symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24">
+      <path d="M19 12H5.4M5.4 12l5.6-5.6M5.4 12l5.6 5.6"/>
+    </symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24">
+      <path d="M5 12h13.6M18.6 12L13 6.4M18.6 12L13 17.6"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5.2 12.6l4.4 4.3L18.9 7.3"/>
+    </symbol>
+    <symbol id="i-growth" viewBox="0 0 24 24">
+      <path d="M4 17.2l5.2-5.2 3.6 3.1L20 7.6"/>
+      <path d="M15.2 7.4H20v4.8"/>
+    </symbol>
+    <symbol id="i-identity" viewBox="0 0 24 24">
+      <circle cx="12" cy="8.3" r="3.4"/>
+      <path d="M5.4 19.6c1.2-3.3 3.7-5 6.6-5s5.4 1.7 6.6 5"/>
+    </symbol>
+    <symbol id="i-laws" viewBox="0 0 24 24">
+      <rect x="4" y="4" width="7" height="7" rx="1.9"/>
+      <rect x="13" y="4" width="7" height="7" rx="1.9"/>
+      <rect x="4" y="13" width="7" height="7" rx="1.9"/>
+      <rect x="13" y="13" width="7" height="7" rx="1.9" fill="currentColor" stroke="none"/>
+    </symbol>
+  </svg>
+
+  <!-- ── 상단 고정 Liquid Glass 헤더 ─────────────────────────────────────── -->
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner">
+      <a class="wordmark" href="#/" id="wordmark" aria-label="Sweet Dream Book's — 최신 글로 이동">
+        <span class="wordmark__mark" aria-hidden="true"></span>
+        <span class="wordmark__text">Sweet Dream <em>Book's</em></span>
+      </a>
+      <div class="header-actions">
+        <span class="day-badge" id="dayBadge">DAY 01</span>
+        <button class="glass-btn" id="openLibrary" type="button" aria-haspopup="dialog" aria-controls="library" aria-expanded="false">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-list"></use></svg>
+          <span>목록</span>
+        </button>
+      </div>
+    </div>
+    <div class="progress" id="progress" role="progressbar" aria-label="읽기 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span class="progress__fill" id="progressFill"></span>
+    </div>
+  </header>
+
+  <!-- ── 본문 (data/posts.js 데이터로 app.js가 렌더링) ──────────────────── -->
+  <main class="site-main" id="main">
+    <article class="post" id="article"></article>
+    <noscript>
+      <p class="noscript">이 페이지는 JavaScript를 켜야 글과 배경화면이 표시됩니다.</p>
+    </noscript>
+  </main>
+
+  <footer class="site-footer">
+    <p class="site-footer__brand">Sweet Dream <em>Book's</em></p>
+    <p class="site-footer__line">하루 한 권, 좋은 문장 한 줄.</p>
+    <p class="site-footer__copy">© Sweet Dream Book's</p>
+  </footer>
+
+  <!-- ── 서재 목록 슬라이드오버 (목록 · 태그 필터) ───────────────────────── -->
+  <div class="library" id="library" data-open="false" aria-hidden="true">
+    <div class="library__scrim" data-close-library></div>
+    <aside class="library__panel" id="libraryPanel" role="dialog" aria-modal="true" aria-labelledby="libraryTitle" tabindex="-1">
+      <div class="library__head">
+        <div>
+          <p class="library__eyebrow">LIBRARY</p>
+          <h2 class="library__title" id="libraryTitle">서재 목록</h2>
+        </div>
+        <button class="icon-btn" id="closeLibrary" type="button" aria-label="목록 닫기">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <div class="library__filters" id="libraryFilters" role="group" aria-label="태그 필터"></div>
+      <div class="library__meta">
+        <span id="libraryCount">총 1편</span>
+        <span class="library__meta-dot" aria-hidden="true">·</span>
+        <span id="libraryFilterNote">전체</span>
+      </div>
+      <ul class="library__list" id="libraryList"></ul>
+      <p class="library__empty" id="libraryEmpty" hidden>조건에 맞는 글이 아직 없어요.</p>
+      <p class="library__foot">새 글은 하루에 한 권씩 이 서재에 쌓입니다.</p>
+    </aside>
+  </div>
+
+  <script src="data/posts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
