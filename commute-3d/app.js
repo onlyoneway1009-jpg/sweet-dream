@@ -1,4 +1,4 @@
-/* 서수원 ↔ 인천공항 T1 · 3D 비교 툴 — calculator + UI binding (2026-12-31 기준) */
+/* 서수원 ↔ 인천공항 T1 · 실제 지도 출퇴근 비교 툴 — calculator + chart (2026-12-31 기준) */
 (function () {
   'use strict';
 
@@ -18,16 +18,19 @@
   };
 
   var DEFAULTS = { days: 20, mpg: 21, fuelPrice: 1796.25, tollRT: 11400, wearPerKm: 110, wearOn: false };
-  var state = { days: DEFAULTS.days, mpg: DEFAULTS.mpg, fuelPrice: DEFAULTS.fuelPrice, tollRT: DEFAULTS.tollRT, wearPerKm: DEFAULTS.wearPerKm, wearOn: DEFAULTS.wearOn };
+  var state = {
+    days: DEFAULTS.days, mpg: DEFAULTS.mpg, fuelPrice: DEFAULTS.fuelPrice,
+    tollRT: DEFAULTS.tollRT, wearPerKm: DEFAULTS.wearPerKm, wearOn: DEFAULTS.wearOn
+  };
 
   var BAR_META = [
-    { id: 'free', name: '자차', sub: '무료 정기권', shortName: '자차', shortSub: '무료 정기권', color: '#3ea6ff' },
-    { id: 'paid', name: '자차', sub: '유료 정기권 (월 5만원)', shortName: '자차', shortSub: '유료 정기권', color: '#2e85f2' },
-    { id: 'long50', name: '자차', sub: '장기 50% (저공해 2종 · 4,500원/일)', shortName: '자차', shortSub: '장기 50%', color: '#2a6edb' },
-    { id: 'longFull', name: '자차', sub: '장기 정가 (9,000원/일)', shortName: '자차', shortSub: '장기 정가', color: '#2a59bf' },
-    { id: 'total', name: '자차 총기회비용', sub: '유료 정기권 + 감가·소모품', shortName: '총기회비용', shortSub: '감가·소모품 포함', color: '#94a3b8' },
-    { id: 'busRegular', name: '4100번 버스', sub: '일반 (16,400원 · 편도)', shortName: '4100번', shortSub: '일반', color: '#ff5f4a' },
-    { id: 'busResident', name: '4100번 버스', sub: '상주 20% 할인 이론가 (13,120원 · 편도)', shortName: '4100번', shortSub: '상주 20%', color: '#ff9a3d' }
+    { id: 'free', name: '자차', sub: '무료 정기권', color: '#38bdf8' },
+    { id: 'paid', name: '자차', sub: '유료 정기권 (월 5만원)', color: '#2e8fe8' },
+    { id: 'long50', name: '자차', sub: '장기 50% (저공해 2종 · 4,500원/일)', color: '#2775cc' },
+    { id: 'longFull', name: '자차', sub: '장기 정가 (9,000원/일)', color: '#1f5ab0' },
+    { id: 'total', name: '자차 총기회비용', sub: '유료 정기권 + 감가·소모품', color: '#94a3b8' },
+    { id: 'busRegular', name: '4100번 버스', sub: '일반 (16,400원 · 편도)', color: '#f9735b' },
+    { id: 'busResident', name: '4100번 버스', sub: '상주 20% 할인 이론가 (13,120원 · 편도)', color: '#fb923c' }
   ];
 
   /* ── formatting ─────────────────────────────────────── */
@@ -38,9 +41,22 @@
     if (m >= 1) { var r = Math.round(m * 10) / 10; return (r % 1 === 0 ? r.toFixed(0) : r.toFixed(1)) + '만원'; }
     return won(v);
   }
-  function manShort(v) { return manWon(v).replace('원', ''); }
+  function manShort(v) { return manWon(v).replace('만원', '만').replace('원', ''); }
   function num(v) { return (Math.round(v * 100) / 100).toLocaleString('ko-KR'); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  function niceCeil(v) {
+    if (!(v > 0)) return 1;
+    var p = Math.pow(10, Math.floor(Math.log10(v)));
+    var n = v / p;
+    var m;
+    if (n <= 1) m = 1;
+    else if (n <= 2) m = 2;
+    else if (n <= 2.5) m = 2.5;
+    else if (n <= 5) m = 5;
+    else m = 10;
+    return m * p;
+  }
 
   /* ── model ──────────────────────────────────────────── */
   function compute(s) {
@@ -68,11 +84,12 @@
       var m = BAR_META[i];
       var diff = v - minV;
       return {
-        id: m.id, name: m.name, sub: m.sub, shortName: m.shortName, shortSub: m.shortSub, color: m.color,
-        value: v, diff: diff,
-        totalText: won(v), dailyText: won(v / days), daysText: days + '일',
-        diffText: diff < 0.5 ? '최저' : '+' + manWon(diff),
-        isBest: diff < 0.5
+        id: m.id, name: m.name, sub: m.sub, color: m.color,
+        value: v, diff: diff, isBest: diff < 0.5,
+        totalText: won(v),
+        dailyText: won(v / days),
+        daysText: days + '일',
+        diffText: diff < 0.5 ? '최저' : '+' + won(diff)
       };
     });
     return {
@@ -83,64 +100,46 @@
     };
   }
 
-  /* ── DOM refs ───────────────────────────────────────── */
-  var SC = null;
+  /* ── DOM refs / state ───────────────────────────────── */
   var rowEls = [];
-  var activeView = 'all';
+  var lastModel = null;
+  var lastNice = 0;
+  var tipShownIndex = -1;
+  var tipPinned = false;
+  var pinnedIndex = -1;
 
   function init() {
-    // rows (7 scenarios)
     var rowsRoot = $('costRows');
     BAR_META.forEach(function (m, i) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'cost-row';
+      b.className = 'bar-row';
       b.dataset.i = String(i);
       b.style.setProperty('--c', m.color);
+      b.setAttribute('aria-label', m.name + ' ' + m.sub + ' 비용 상세');
       b.innerHTML =
-        '<span class="sw"></span>' +
-        '<span class="cname"><b>' + m.name + '<span class="tags"></span></b><small>' + m.sub + '</small></span>' +
-        '<span class="cval"><b></b><small></small></span>' +
-        '<span class="meter"><i></i></span>';
-      b.addEventListener('click', function () {
-        showCostView();
-        if (SC) SC.selectBar(i);
-        highlightRow(i);
+        '<span class="br-head">' +
+          '<span class="sw"></span>' +
+          '<span class="br-name"><b>' + m.name + '<span class="tags"></span></b><small>' + m.sub + '</small></span>' +
+          '<span class="br-val"><b></b><small></small></span>' +
+        '</span>' +
+        '<span class="br-track" aria-hidden="true"><i class="br-fill"></i></span>';
+      b.addEventListener('pointerenter', function (ev) { showTip(i, false, ev); });
+      b.addEventListener('pointermove', function (ev) { if (tipShownIndex === i && !tipPinned) positionTip(i, ev.clientX, ev.clientY); });
+      b.addEventListener('pointerleave', function () { if (!(tipPinned && pinnedIndex === i)) hideTip(); });
+      b.addEventListener('focus', function () { showTip(i, false, null); });
+      b.addEventListener('blur', function () { if (!(tipPinned && pinnedIndex === i)) hideTip(); });
+      b.addEventListener('click', function (ev) {
+        selectRow(i, ev);
       });
       rowsRoot.appendChild(b);
       rowEls.push({
-        el: b, tags: b.querySelector('.tags'), total: b.querySelector('.cval b'), daily: b.querySelector('.cval small'), meter: b.querySelector('.meter i')
+        el: b,
+        tags: b.querySelector('.tags'),
+        total: b.querySelector('.br-val b'),
+        daily: b.querySelector('.br-val small'),
+        fill: b.querySelector('.br-fill')
       });
-    });
-
-    // scene
-    if (window.CommuteScene) {
-      SC = window.CommuteScene.init({
-        canvas: $('gl'), stage: $('stage'), labels: $('labels'), tooltip: $('tooltip'), fallback: $('stageFallback')
-      });
-      if (SC) {
-        SC.onSelect = function (i) { highlightRow(i); };
-      } else {
-        $('stageFallback').hidden = false;
-      }
-    }
-
-    // preset tabs
-    Array.prototype.forEach.call(document.querySelectorAll('.preset'), function (btn) {
-      btn.addEventListener('click', function () {
-        setView(btn.dataset.view);
-      });
-    });
-
-    // zoom buttons
-    $('zoomIn').addEventListener('click', function () { if (SC) SC.zoomBy(0.84); });
-    $('zoomOut').addEventListener('click', function () { if (SC) SC.zoomBy(1.19); });
-    $('resetView').addEventListener('click', function () { if (SC) SC.resetView(); });
-
-    // jump to cost view
-    $('jumpCost').addEventListener('click', function () {
-      showCostView();
-      $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
     // sliders
@@ -165,7 +164,20 @@
         range.value = state[k]; n.value = state[k]; paintRange(range);
       });
       $('wearToggle').setAttribute('aria-checked', 'false');
+      pinnedIndex = -1; tipPinned = false; hideTip(); highlightRow(-1); renderDetail(-1);
       update();
+    });
+
+    $('jumpCost').addEventListener('click', function () {
+      $('calc').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    // Kakao Map link builders (verified coordinates)
+    var O = encodeURIComponent('서수원버스터미널') + ',37.282533,126.970760';
+    var D = encodeURIComponent('인천국제공항 제1여객터미널') + ',37.449692,126.452404';
+    [['kakaoCarLink', 'car'], ['kakaoCarLink2', 'car'], ['kakaoTransitLink', 'traffic']].forEach(function (pair) {
+      var el = $(pair[0]);
+      if (el) el.href = 'https://map.kakao.com/link/by/' + pair[1] + '/' + O + '/' + D;
     });
 
     update();
@@ -207,35 +219,89 @@
     });
   }
 
-  /* ── view presets ───────────────────────────────────── */
-  function setView(name) {
-    activeView = name;
-    Array.prototype.forEach.call(document.querySelectorAll('.preset'), function (b) {
-      var on = b.dataset.view === name;
-      b.classList.toggle('is-active', on);
-      b.setAttribute('aria-selected', String(on));
-    });
-    if (SC) {
-      SC.setView(name);
-      if (name !== 'cost') { SC.selectBar(-1); highlightRow(-1); }
-    }
-    $('hudTime').setAttribute('aria-hidden', String(name !== 'time'));
-    $('hudCost').setAttribute('aria-hidden', String(name !== 'cost'));
+  /* ── tooltip & selection ────────────────────────────── */
+  function showTip(i, fromClick, ev) {
+    if (!lastModel) return;
+    var d = lastModel.bars[i];
+    if (!d) return;
+    var tip = $('chartTip');
+    tipShownIndex = i;
+    tip.innerHTML =
+      '<div class="ct-name" style="--c:' + d.color + '"><i></i>' + d.name + '</div>' +
+      '<div class="ct-sub">' + d.sub + '</div>' +
+      '<div class="ct-row"><span>1일 일할</span><b>' + d.dailyText + '</b></div>' +
+      '<div class="ct-row"><span>' + d.daysText + ' 합계</span><b>' + d.totalText + '</b></div>' +
+      '<div class="ct-diff' + (d.diff > 0.5 ? ' plus' : '') + '"><span>최저 대비</span><b>' + d.diffText + '</b></div>';
+    tip.style.setProperty('--c', d.color);
+    tip.classList.add('show');
+    var x = ev && typeof ev.clientX === 'number' ? ev.clientX : null;
+    var y = ev && typeof ev.clientY === 'number' ? ev.clientY : null;
+    positionTip(i, fromClick ? x : null, fromClick ? y : null);
   }
-  function showCostView() { setView('cost'); }
+
+  function positionTip(i, clientX, clientY) {
+    var panel = $('chartPanel'), tip = $('chartTip'), row = rowEls[i].el;
+    if (!panel || !tip) return;
+    var pr = panel.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    var tw = tip.offsetWidth || 220, th = tip.offsetHeight || 120;
+    var left, top;
+    if (typeof clientX === 'number' && typeof clientY === 'number' && !isNaN(clientX) && !isNaN(clientY)) {
+      left = clientX - pr.left + 14;
+      top = clientY - pr.top - th - 12;
+      if (top < 8) top = clientY - pr.top + 18;
+    } else {
+      left = rr.left - pr.left + 8;
+      top = rr.top - pr.top - th - 8;
+      if (top < 8) top = rr.bottom - pr.top + 8;
+    }
+    left = clamp(left, 8, Math.max(8, panel.clientWidth - tw - 8));
+    top = clamp(top, 8, Math.max(8, panel.clientHeight - th - 8));
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+
+  function hideTip() {
+    var tip = $('chartTip');
+    if (tip) tip.classList.remove('show');
+    tipShownIndex = -1;
+  }
 
   function highlightRow(i) {
     rowEls.forEach(function (r, k) { r.el.classList.toggle('is-sel', k === i); });
   }
 
+  function renderDetail(i) {
+    var el = $('chartDetail');
+    if (!el) return;
+    if (i < 0 || !lastModel || !lastModel.bars[i]) {
+      el.innerHTML = '<span class="cd-hint">막대를 누르면 선택한 시나리오의 <b>1일 일할 · N일 합계 · 최저 대비</b>가 여기에 고정됩니다.</span>';
+      return;
+    }
+    var d = lastModel.bars[i];
+    el.innerHTML =
+      '<div class="cd-title" style="--c:' + d.color + '"><i></i>' + d.name + ' · ' + d.sub + '</div>' +
+      '<div class="cd-metrics">' +
+        '<span><b>1일 일할</b> ' + d.dailyText + '</span>' +
+        '<span><b>' + d.daysText + ' 합계</b> ' + d.totalText + '</span>' +
+        '<span><b>최저 대비</b> ' + (d.isBest ? '최저 (0원)' : d.diffText) + '</span>' +
+      '</div>';
+  }
+
+  function selectRow(i, ev) {
+    pinnedIndex = i;
+    tipPinned = true;
+    highlightRow(i);
+    renderDetail(i);
+    showTip(i, true, ev);
+  }
+
   /* ── update everything ──────────────────────────────── */
   function update() {
     var m = compute(state);
+    lastModel = m;
     var days = m.days;
 
-    // range/toggle texts
     $('toggleWearTxt').textContent = num(state.wearPerKm) + '원/km';
-    $('hudDays').textContent = days + '일';
     $('listDays').textContent = days + '일 기준';
     $('verdictDays').textContent = days + '일';
     $('carHoursDays').textContent = days + '일';
@@ -247,7 +313,10 @@
     var dTotal = m.busResident - m.carTotal; // <0 → 버스가 저렴
     var diffAbs = Math.abs(dTotal);
     var kd = $('kpiDiff');
-    kd.innerHTML = (dTotal <= 0 ? '−' : '+') + manShort(diffAbs).replace('만', '') + '<small>만원</small>';
+    var kdM = manWon(diffAbs);
+    var kdSmall = kdM.slice(-1) === '원' ? '원' : '';
+    var kdNum = kdM.slice(0, kdM.length - kdSmall.length);
+    kd.innerHTML = (dTotal <= 0 ? '−' : '+') + kdNum + '<small>' + kdSmall + '</small>';
     kd.style.color = dTotal <= 0 ? '#7ee7b8' : '#ffb27a';
     $('kpiDiffSub').textContent = days + '일 기준 · 자차 유료 정기권 + 감가·소모품 대비 ' + (dTotal <= 0 ? '버스가 저렴' : '버스가 비쌈');
     $('carHours').textContent = (days * 2 * BASE.carMin / 60).toFixed(1) + '~' + (days * 2 * BASE.carMax / 60).toFixed(1) + '시간';
@@ -269,8 +338,20 @@
       subEl.innerHTML = '감가·소모품 포함 시 4100번 상주할인이 자차 유료 정기권 총비용(' + manWon(m.carTotal) + ')보다 ' + (dTotal <= 0 ? manWon(diffAbs) + ' 저렴' : manWon(diffAbs) + ' 비쌈');
     }
 
-    // cost rows
-    var maxV = Math.max(m.maxV, 1);
+    // chart scale
+    var nice = niceCeil(m.maxV);
+    lastNice = nice;
+    var axis = $('chartAxis');
+    if (axis) {
+      axis.innerHTML = [0, 0.25, 0.5, 0.75, 1].map(function (f) {
+        var v = nice * f;
+        var mw = manWon(v);
+        var txt = v === 0 ? '0원' : (mw.indexOf('만원') >= 0 ? mw.replace('만원', '만') : mw);
+        return '<span style="left:' + (f * 100) + '%">' + txt + '</span>';
+      }).join('');
+    }
+
+    // rows
     rowEls.forEach(function (r, i) {
       var d = m.bars[i];
       var tags = '';
@@ -280,17 +361,17 @@
       r.total.textContent = manWon(d.value);
       r.total.title = won(d.value);
       r.daily.textContent = '일 ' + won(d.value / days);
-      r.meter.style.width = Math.max(1.5, (d.value / maxV) * 100).toFixed(1) + '%';
+      r.fill.style.width = Math.max(0.8, (d.value / nice) * 100).toFixed(1) + '%';
     });
 
     $('costFoot').innerHTML = state.wearOn
       ? '감가·소모품 <b>포함 ON</b> — 자차 4개 막대에 km당 ' + num(state.wearPerKm) + '원(총 ' + won(m.wearTotal) + ')을 더했습니다. <b>총기회비용</b> 막대는 항상 유료 정기권 + 감가 기준(ON일 때 2번과 같은 값) · 4100번 상주 20% 할인은 이론가'
       : '유료 정기권은 월 50,000원 고정(출근 일수 무관) · <b>자차 총기회비용</b>은 유료 정기권 + 감가·소모품 기준 · 4100번 상주 20% 할인은 이론가';
 
-    // 3D bars
-    if (SC) {
-      var niceMax = SC.setBars({ bars: m.bars });
-      if (niceMax) $('hudMax').textContent = manWon(niceMax).replace('만원', '만원');
+    // refresh pinned detail/tip text with new values
+    if (pinnedIndex >= 0) {
+      renderDetail(pinnedIndex);
+      if (tipPinned && tipShownIndex === pinnedIndex) showTip(pinnedIndex, false, null);
     }
   }
 

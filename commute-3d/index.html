@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070a10">
-<meta name="description" content="서수원터미널 ↔ 인천공항 T1 출퇴근: 자차(아이오닉 HEV) vs 4100번 공항버스의 거리·시간·비용을 3D로 비교하는 인터랙티브 계산 툴 (2026-12-31 기준).">
-<title>서수원터미널 ↔ 인천공항 T1 · 3D 비교 툴</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1220'/%3E%3Cpath d='M12 42 L32 12 L52 42' fill='none' stroke='%233ea6ff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='46' r='5' fill='%23ff6b4a'/%3E%3C/svg%3E">
+<meta name="description" content="서수원터미널 ↔ 인천공항 T1 출퇴근: 실제 도로 경로(OSRM/OSM)를 3D 지도(MapLibre)와 카카오맵 2D로 그리고 자차(아이오닉 HEV)와 4100번 공항버스의 거리·시간·비용을 비교하는 인터랙티브 툴 (2026-12-31 기준).">
+<title>서수원터미널 ↔ 인천공항 T1 · 실제 지도 출퇴근 비교</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1220'/%3E%3Cpath d='M12 42 L32 12 L52 42' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='46' r='5' fill='%23fb923c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -15,11 +16,11 @@
   <div class="wrap topbar-in">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="20" height="20"><path d="M5 22 L16 6 L27 22" fill="none" stroke="#3ea6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="24" r="3" fill="#ff6b4a"/></svg>
+        <svg viewBox="0 0 32 32" width="20" height="20"><path d="M5 22 L16 6 L27 22" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="24" r="3" fill="#fb923c"/></svg>
       </span>
       <span class="brand-txt">
         <b>서수원 ↔ 인천공항 T1</b>
-        <small>3D 출퇴근 비교 툴</small>
+        <small>실제 지도 출퇴근 비교 툴</small>
       </span>
     </div>
     <div class="topbar-meta">
@@ -32,67 +33,144 @@
 
   <!-- ── Hero ─────────────────────────────────────────── -->
   <section class="hero">
-    <div class="kicker"><span class="kicker-dot"></span>COMMUTE 3D · 자차 vs 4100번 공항버스</div>
-    <h1>서수원터미널 <span class="h1-arrow">↔</span> 인천공항 T1<br><span class="h1-grad">거리·시간·비용 3D 비교</span></h1>
-    <p class="hero-sub">드래그로 회전하고, 슬라이더로 조건을 바꾸면 3D 디오라마와 3D 비용 막대가 즉시 다시 계산됩니다.</p>
+    <div class="kicker"><span class="kicker-dot"></span>REAL MAP COMMUTE · 자차 vs 4100번 공항버스</div>
+    <h1>서수원터미널 <span class="h1-arrow">↔</span> 인천공항 T1<br><span class="h1-grad">실제 지도 위 거리·시간·비용 비교</span></h1>
+    <p class="hero-sub">실제 도로 경로(OSRM·OpenStreetMap)를 3D 지도에 그리고, 카카오맵 2D 탭과 실시간 비용 계산기를 함께 제공합니다. 드래그·확대로 지도를 살펴보고 슬라이더로 조건을 바꿔 보세요.</p>
   </section>
 
-  <!-- ── 3D Stage ─────────────────────────────────────── -->
+  <!-- ── Map Stage ────────────────────────────────────── -->
   <section class="stage-wrap">
-    <div class="stage" id="stage" data-view="all">
-      <canvas id="gl" aria-label="서수원터미널에서 인천공항 T1까지의 3D 경로 디오라마. 드래그로 회전, 스크롤로 확대할 수 있습니다." role="img"></canvas>
-      <div class="labels" id="labels" aria-hidden="true"></div>
+    <div class="stage" id="stage" data-engine="map3d">
 
-      <div class="stage-top">
-        <div class="presets" role="tablist" aria-label="3D 화면 프리셋">
-          <button type="button" class="preset is-active" data-view="all" role="tab" aria-selected="true">전체 3D 뷰</button>
-          <button type="button" class="preset" data-view="time" role="tab" aria-selected="false">거리·시간 비교</button>
-          <button type="button" class="preset" data-view="cost" role="tab" aria-selected="false">비용 3D 막대</button>
+      <!-- 엔진 전환 탭 -->
+      <div class="engine-tabs" role="tablist" aria-label="지도 엔진 선택">
+        <button type="button" class="engine-tab is-active" data-engine="map3d" role="tab" aria-selected="true" id="tabMap3d">실제 3D 지도 (OSM)</button>
+        <button type="button" class="engine-tab" data-engine="kakao" role="tab" aria-selected="false" id="tabKakao">실제 카카오지도 2D</button>
+      </div>
+
+      <!-- 3D 지도 패널 (MapLibre GL JS + OpenFreeMap 벡터 타일) -->
+      <div class="map-pane" id="map3dPane">
+        <div id="map3d" class="map3d" aria-label="서수원터미널에서 인천공항 T1까지의 실제 도로 경로를 표시한 3D 지도. 드래그로 이동, 스크롤·핀치로 확대할 수 있습니다." role="application"></div>
+
+        <div class="stage-top">
+          <div class="stage-bar">
+            <div class="presets" role="group" aria-label="지도 카메라 프리셋">
+              <button type="button" class="preset is-active" data-view="all" aria-pressed="true">전체 경로</button>
+              <button type="button" class="preset" data-view="origin" aria-pressed="false">서수원터미널</button>
+              <button type="button" class="preset" data-view="bridge" aria-pressed="false">대교 구간</button>
+              <button type="button" class="preset" data-view="t1" aria-pressed="false">인천공항 T1 · 주차</button>
+            </div>
+            <div class="pitch-toggle" role="group" aria-label="지도 시점 전환">
+              <button type="button" class="pitch-btn is-active" data-pitch="3d" aria-pressed="true">3D 입체</button>
+              <button type="button" class="pitch-btn" data-pitch="2d" aria-pressed="false">2D 평면</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-info" id="mapInfo">
+          <div class="mi-k">실제 도로 경로 · OSRM / OpenStreetMap</div>
+          <div class="mi-v"><b id="miKm">64.2 km</b> · <b id="miMin">59.7분</b> · <span id="miBridge">인천대교 경유</span></div>
+          <div class="mi-s">기준 벤치마크: TMAP 평일 07:30 <b>66.3 km · 69분</b> (2026-12-31) · 대조 TMAP 실시간 65.2 km · 59분</div>
+          <a class="mi-link" id="kakaoCarLink" href="https://map.kakao.com/link/by/car/%EC%84%9C%EC%88%98%EC%9B%90%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90,37.282533,126.970760/%EC%9D%B8%EC%B2%9C%EA%B5%AD%EC%A0%9C%EA%B3%B5%ED%95%AD%20%EC%A0%9C1%EC%97%AC%EA%B0%9D%ED%84%B0%EB%AF%B8%EB%84%90,37.449692,126.452404" target="_blank" rel="noopener">카카오맵 자동차 길찾기 열기 ↗</a>
+        </div>
+
+        <div class="stage-zoom" role="group" aria-label="지도 확대·축소">
+          <button type="button" id="zoomIn" aria-label="확대" title="확대">+</button>
+          <button type="button" id="zoomOut" aria-label="축소" title="축소">−</button>
+          <button type="button" id="resetView" aria-label="현재 프리셋 시점으로 초기화" title="시점 초기화">⟲</button>
+        </div>
+
+        <div class="map-bottom">
+          <div class="legend" id="legend">
+            <span class="lg"><i style="--c:#38bdf8"></i>자차 · 아이오닉 HEV</span>
+            <span class="lg"><i style="--c:#fb923c"></i>4100번 공항버스</span>
+            <span class="lg"><i style="--c:#22d3ee"></i>인천대교</span>
+            <span class="lg"><i style="--c:#3ddc97"></i>출발 · 도착</span>
+          </div>
+          <div class="transport" role="group" aria-label="주행 시뮬레이션">
+            <button type="button" id="playPause" class="tp-play" aria-label="주행 애니메이션 일시정지" title="재생/일시정지">❚❚</button>
+            <div class="speed-group" role="group" aria-label="재생 속도">
+              <button type="button" class="speed-btn is-active" data-speed="1" aria-pressed="true">1x</button>
+              <button type="button" class="speed-btn" data-speed="5" aria-pressed="false">5x</button>
+              <button type="button" class="speed-btn" data-speed="15" aria-pressed="false">15x</button>
+            </div>
+            <div class="sim-clock">
+              <b id="simClock">07:30</b>
+              <span id="simStatus">자차 주행 0% · 4100번 대기</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="attrib">경로 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · OSRM | 타일 © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · OpenMapTiles</div>
+
+        <div class="map-loading" id="mapLoading">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="mapLoadingTxt">실제 지도 타일 불러오는 중…</span>
+        </div>
+
+        <div class="map-fallback" id="mapFallback" hidden>
+          <b>이 브라우저에서는 3D 지도(WebGL)를 표시할 수 없습니다.</b>
+          <span>아래 비용 표와 시간 비교 카드는 그대로 사용할 수 있습니다. 카카오지도 2D 탭도 확인해 보세요.</span>
         </div>
       </div>
 
-      <div class="legend" id="legend">
-        <span class="lg"><i style="--c:#3ea6ff"></i>자차 · 아이오닉 HEV</span>
-        <span class="lg"><i style="--c:#ff8a3d"></i>4100번 공항버스</span>
-        <span class="lg"><i style="--c:#3ddc97"></i>출발 · 도착</span>
-      </div>
+      <!-- 카카오맵 2D 패널 -->
+      <div class="kakao-pane" id="kakaoPane" hidden>
+        <div id="kakaoMap" class="kakao-map" aria-label="카카오맵 실제 2D 지도"></div>
 
-      <div class="stage-hint" aria-hidden="true">드래그 회전 · 휠/핀치 확대 · 우클릭/두 손가락 이동</div>
-
-      <div class="stage-zoom" role="group" aria-label="카메라 줌">
-        <button type="button" id="zoomIn" aria-label="확대">+</button>
-        <button type="button" id="zoomOut" aria-label="축소">−</button>
-        <button type="button" id="resetView" aria-label="현재 프리셋 시점으로 초기화">⟲</button>
-      </div>
-
-      <!-- 거리·시간 비교 HUD -->
-      <div class="hud hud-time" id="hudTime" aria-hidden="true">
-        <div class="hud-head"><span class="hud-k">편도 시간 비교</span><span class="hud-note">0 – 100분 스케일</span></div>
-        <div class="hrow">
-          <div class="hrow-top"><span class="hname car"><i></i>자차</span><b>85~95분</b></div>
-          <div class="htrack"><i class="hrange car" style="left:85%;width:10%"></i></div>
-          <div class="hsub">주행 69분 + 주차·셔틀 15~25분</div>
+        <div class="kakao-gate" id="kakaoGate">
+          <div class="kgate-card">
+            <div class="kgate-badge">KAKAO MAP · 실제 2D 지도</div>
+            <h3>카카오 JavaScript 키를 이 브라우저에만 저장해 카카오맵을 켜세요</h3>
+            <p>기본 탭은 키 없이 바로 뜨는 <b>실제 3D 지도(MapLibre + OpenFreeMap)</b>입니다. 이 탭은 본인 카카오 <b>JavaScript 키</b>를 입력하면 실제 카카오맵 타일·교통정보·경로 폴리라인을 표시합니다.</p>
+            <ul>
+              <li>키는 <b>이 브라우저의 localStorage</b>(<code>yj_kakao_js_key</code>)에만 저장됩니다 — 서버·GitHub·이 페이지 파일에는 저장되지 않습니다.</li>
+              <li><code>suwonsammmm</code> 페이지와 같은 출처·같은 localStorage 키를 쓰므로, 거기서 이미 저장했다면 자동으로 인식합니다(구 키 <code>sd_kakao_js_key</code>도 인식).</li>
+              <li>키가 있을 때만 이 브라우저에서 카카오맵 SDK(<code>dapi.kakao.com</code>)를 불러옵니다. <b>저장된 키 삭제</b>로 언제든 지울 수 있습니다.</li>
+              <li>Google Maps는 국내 운전 경로 폴리라인을 API로 제공하지 않고 유료 결제 키가 필요해 기본 지도에서 제외했습니다.</li>
+            </ul>
+            <form class="kgate-form" id="kakaoKeyForm" novalidate>
+              <label for="kakaoKeyInput">카카오 JavaScript 키</label>
+              <div class="kgate-form-row">
+                <input id="kakaoKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Kakao Developers → 내 애플리케이션 → JavaScript 키" aria-describedby="kakaoErr">
+                <button type="submit" class="btn-primary">적용</button>
+              </div>
+            </form>
+            <p class="kgate-err" id="kakaoErr" hidden></p>
+            <details class="kgate-help">
+              <summary>키 발급·도메인 등록 방법</summary>
+              <ol>
+                <li>Kakao Developers → 내 애플리케이션 → 앱 선택 → <b>앱 키 → JavaScript 키</b> 복사</li>
+                <li><b>플랫폼 → Web</b>에 이 사이트 도메인 <code>https://onlyoneway1009-jpg.github.io</code> 등록</li>
+                <li>위 입력란에 붙여넣고 <b>적용</b> → 카카오 지도 표시 (<b>저장된 키 삭제</b>로 언제든 제거)</li>
+              </ol>
+            </details>
+            <div class="kgate-actions">
+              <button type="button" class="btn-ghost" id="kakaoBack3d">키 없이 3D 지도로 돌아가기</button>
+              <button type="button" class="btn-ghost kgate-clear" id="kakaoGateClear" hidden>저장된 키 삭제</button>
+            </div>
+          </div>
         </div>
-        <div class="hrow">
-          <div class="hrow-top"><span class="hname bus"><i></i>4100번</span><b>75~95분</b></div>
-          <div class="htrack"><i class="hrange bus" style="left:75%;width:20%"></i></div>
-          <div class="hsub">대기 10~15분 + 주행 65~80분 · 3층 바로 하차</div>
+
+        <div class="kakao-ready" id="kakaoReady" hidden>
+          <div class="kakao-toolbar" role="group" aria-label="카카오지도 표시 설정">
+            <div class="kt-seg" role="group" aria-label="지도 종류">
+              <button type="button" class="kt-btn is-active" id="kakaoRoadmap" data-map-type="roadmap" aria-pressed="true">일반지도</button>
+              <button type="button" class="kt-btn" id="kakaoSkyview" data-map-type="skyview" aria-pressed="false">위성지도</button>
+            </div>
+            <button type="button" class="kt-btn kt-traffic" id="kakaoTraffic" aria-pressed="false">교통정보</button>
+            <button type="button" class="kt-btn kt-danger" id="kakaoKeyClear">저장된 키 삭제</button>
+          </div>
+          <div class="kakao-status" id="kakaoStatus" role="status">카카오 실제 지도 · 이 브라우저(localStorage)에 저장된 내 키로만 표시</div>
+          <div class="kakao-legend" id="kakaoLegend">
+            <span class="lg"><i style="--c:#38bdf8"></i>자차 경로 (실선)</span>
+            <span class="lg"><i style="--c:#fb923c"></i>4100번 경로 (점선)</span>
+            <span class="lg"><i style="--c:#22d3ee"></i>인천대교</span>
+          </div>
+          <div class="kakao-info">실제 카카오맵 타일 위에 OSRM 실측 도로 좌표(64.2 km · 인천대교 경유)로 그린 폴리라인입니다. 4100번 선은 같은 도로 좌표를 점선으로 구분 표시한 것입니다.</div>
         </div>
-        <div class="hfoot">왕복 자차 170~190분 · 버스 150~190분<br>첫차 서수원 04:50 · T1 막차 23:10</div>
       </div>
 
-      <!-- 비용 3D 막대 HUD -->
-      <div class="hud hud-cost" id="hudCost" aria-hidden="true">
-        <div class="hud-k">비용 3D 막대</div>
-        <div class="hud-cost-line"><b id="hudDays">20일</b> 기준 총비용<span class="only-wide"> <span class="sep">·</span> 막대를 탭하면 상세</span><span class="sep"> · </span>세로축 <span id="hudMax">100만원</span></div>
-      </div>
-
-      <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
-
-      <div class="stage-fallback" id="stageFallback" hidden>
-        <b>이 브라우저에서는 3D(WebGL)를 표시할 수 없습니다.</b>
-        <span>아래 비용 표와 시간 비교 카드는 그대로 사용할 수 있습니다.</span>
-      </div>
     </div>
 
     <!-- Verdict -->
@@ -103,7 +181,7 @@
         <div class="verdict-main" id="verdictMain">계산 중…</div>
         <div class="verdict-sub" id="verdictSub"></div>
       </div>
-      <button type="button" class="btn-ghost" id="jumpCost">비용 3D 막대 보기 →</button>
+      <button type="button" class="btn-ghost" id="jumpCost">비용 계산기 보기 →</button>
     </div>
   </section>
 
@@ -144,7 +222,7 @@
     <div class="calc-grid">
       <!-- controls -->
       <div class="glass controls">
-        <div class="ctl" style="--accent:#3ea6ff">
+        <div class="ctl" style="--accent:#38bdf8">
           <div class="ctl-head">
             <label for="days">출근 일수</label>
             <span class="ctl-val"><input type="number" id="daysNum" min="1" max="30" step="1" inputmode="numeric" aria-label="출근 일수 직접 입력"><em>일</em></span>
@@ -198,27 +276,32 @@
         </div>
       </div>
 
-      <!-- 7-scenario list -->
-      <div class="glass costlist">
+      <!-- 7-scenario chart -->
+      <div class="glass costlist chart-panel" id="chartPanel">
         <div class="costlist-head">
           <div>
             <h3>시나리오별 비용 <span class="muted" id="listDays">20일 기준</span></h3>
-            <p class="costlist-sub">막대는 7개 시나리오를 같은 스케일로 비교합니다. 항목을 누르면 3D 막대에서 선택됩니다.</p>
+            <p class="costlist-sub">7개 시나리오를 같은 눈금으로 비교합니다. 막대에 마우스를 올리거나 누르면 <b>1일 일할 · 합계 · 최저 대비</b>가 표시됩니다.</p>
           </div>
           <span class="chip chip-est">* 감가·소모품·상주할인은 추정</span>
         </div>
-        <div class="cost-rows" id="costRows"></div>
+        <div class="chart-axis" id="chartAxis" aria-hidden="true"></div>
+        <div class="chart-rows" id="costRows"></div>
+        <div class="chart-tip" id="chartTip" role="status" aria-live="polite"></div>
+        <div class="chart-detail" id="chartDetail">
+          <span class="cd-hint">막대를 누르면 선택한 시나리오의 <b>1일 일할 · N일 합계 · 최저 대비</b>가 여기에 고정됩니다.</span>
+        </div>
         <div class="costlist-foot" id="costFoot">유료 정기권은 월 50,000원 고정(출근 일수 무관) · '자차 총기회비용'은 유료 정기권 + 감가·소모품 기준 · 4100번 상주 20% 할인은 이론가</div>
       </div>
     </div>
   </section>
 
-  <!-- ── Time comparison ──────────────────────────────── -->
+  <!-- ── Timeline comparison ──────────────────────────── -->
   <section class="times" aria-label="출퇴근 시간 비교">
     <div class="sec-head">
       <div>
-        <div class="kicker"><span class="kicker-dot"></span>DISTANCE · TIME</div>
-        <h2>거리와 출퇴근 시간</h2>
+        <div class="kicker"><span class="kicker-dot"></span>TIMELINE · DISTANCE · TIME</div>
+        <h2>구간별 타임라인 비교 (07:30 출발 기준)</h2>
       </div>
       <span class="chip">편도 66.3 km · 왕복 132.6 km</span>
     </div>
@@ -226,31 +309,34 @@
     <div class="time-grid">
       <article class="glass tcard tcard-car">
         <header class="tcard-head">
-          <span class="tcard-dot" style="--c:#3ea6ff"></span>
+          <span class="tcard-dot" style="--c:#38bdf8"></span>
           <div><h3>자차 · 아이오닉 HEV</h3><small>주행 69분 + 주차·셔틀 15~25분</small></div>
           <b class="tcard-badge">편도 85~95분</b>
         </header>
         <div class="tbar" role="img" aria-label="자차 편도 시간 구성: 주행 69분, 주차·셔틀 15~25분">
-          <div class="tseg drive" style="flex:69"><b>주행 69분</b><small>TMAP 평일 07:30</small></div>
-          <div class="tseg wait" style="flex:22"><b>주차·셔틀</b><small>15~25분</small></div>
+          <div class="tseg drive" style="flex:69"><b>주행 69분</b><small>07:30 → 08:39 · TMAP 평일</small></div>
+          <div class="tseg wait" style="flex:25"><b>주차·셔틀</b><small>15~25분 · P4/장기</small></div>
         </div>
+        <div class="tl-axis" aria-hidden="true"><span>0분 · 07:30</span><span>30분</span><span>60분</span><span>95분 · 09:05</span></div>
         <dl class="tstats">
           <div><dt>왕복</dt><dd>170~190분</dd></div>
           <div><dt><span id="carHoursDays">20일</span> 누적</dt><dd id="carHours">56.7~63.3시간</dd></div>
           <div><dt>주차</dt><dd>P4 상주직원 · 장기주차장</dd></div>
         </dl>
+        <p class="tnote">주행 69분은 TMAP 평일 07:30 기준(66.3 km)이며, OSRM 실측 도로 경로는 64.2 km · 59.7분입니다. 도착 후 P4·장기주차장 주차와 셔틀 이동에 15~25분이 더해집니다.</p>
       </article>
 
       <article class="glass tcard tcard-bus">
         <header class="tcard-head">
-          <span class="tcard-dot" style="--c:#ff8a3d"></span>
+          <span class="tcard-dot" style="--c:#fb923c"></span>
           <div><h3>4100번 공항버스</h3><small>대기 10~15분 + 주행 65분(정체 80분)</small></div>
           <b class="tcard-badge">편도 75~95분</b>
         </header>
         <div class="tbar" role="img" aria-label="4100번 버스 편도 시간 구성: 대기 10~15분, 주행 65~80분">
-          <div class="tseg wait" style="flex:13"><b>대기</b><small>10~15분</small></div>
-          <div class="tseg drive bus" style="flex:72"><b>주행 65~80분</b><small>정체 시 80분</small></div>
+          <div class="tseg wait" style="flex:15"><b>대기 10~15분</b><small>승강장 대기</small></div>
+          <div class="tseg drive bus" style="flex:80"><b>주행 65~80분</b><small>정체 시 80분 · 07:30 출발</small></div>
         </div>
+        <div class="tl-axis" aria-hidden="true"><span>0분 · 07:30</span><span>30분</span><span>60분</span><span>95분 · 09:05</span></div>
         <dl class="tstats">
           <div><dt>왕복</dt><dd>150~190분</dd></div>
           <div><dt><span id="busHoursDays">20일</span> 누적</dt><dd id="busHours">50.0~63.3시간</dd></div>
@@ -259,7 +345,87 @@
         <p class="tnote">첫차 서수원 <b>04:50</b> · T1 막차 <b>23:10</b> — 이외 심야 시간대는 운행이 없어 자차가 필요합니다.</p>
       </article>
     </div>
-    <p class="footnote">구간 막대 길이는 이해를 돕기 위한 개략 비율이며, 소요 시간은 TMAP 평일 07:30 기준 주행 시간에 대기·주차 시간을 더한 범위값입니다.</p>
+    <p class="footnote">구간 막대 길이는 0–95분 눈금을 같은 비율로 맞춘 것이며, 소요 시간은 TMAP 평일 07:30 기준 주행 시간에 대기·주차 시간을 더한 범위값입니다.</p>
+  </section>
+
+  <!-- ── Route · Parking · Bus facts ──────────────────── -->
+  <section class="facts" aria-label="경로·주차·버스 상세 정보">
+    <div class="sec-head">
+      <div>
+        <div class="kicker"><span class="kicker-dot"></span>ROUTE · PARKING · BUS</div>
+        <h2>실제 경로·주차·버스 정보</h2>
+      </div>
+      <span class="chip chip-date">좌표·경로 실측 검증</span>
+    </div>
+
+    <div class="facts-grid">
+      <article class="glass fcard fcard-route">
+        <header class="fcard-head">
+          <span class="fcard-ico" aria-hidden="true">↗</span>
+          <div><h3>실제 도로 경로 (OSRM / OpenStreetMap)</h3><small>GeoJSON 도로 형상 · 2026-12-31 조회</small></div>
+        </header>
+        <div class="fcard-big"><b>64.2 km</b><span>·</span><b>59.7분</b><em>인천대교 경유</em></div>
+        <ul class="fcard-list">
+          <li><span>주요 경유 도로</span><b>수인로 → 수원문산고속도로 → 제3경인고속화도로 → 아암대로 → 인천대교고속도로(18.1 km) → 인천국제공항고속도로 → 공항대로</b></li>
+          <li><span>실제 통과 교량</span><b>인천대교 — 경로 최근접점이 인천대교 좌표에서 34 m (영종대교와는 10.6 km 떨어짐)</b></li>
+          <li><span>대안 경로 (OSRM)</span><b>71.7 km · 65.8분 — 제2경인고속도로 경유, 역시 인천대교 통과</b></li>
+          <li><span>TMAP 대조 (실시간)</span><b>65.2 km · 59분 — 인천대교고속도로 18.5 km 경유</b></li>
+          <li><span>기준 벤치마크</span><b>66.3 km · 69분 — TMAP 평일 07:30, 비용 계산의 기준값</b></li>
+        </ul>
+        <div class="fcard-actions">
+          <button type="button" class="btn-ghost btn-sm" data-demo-focus="bridge">지도에서 인천대교 보기</button>
+          <a class="btn-ghost btn-sm" id="kakaoTransitLink" href="https://map.kakao.com/link/by/traffic/%EC%84%9C%EC%88%98%EC%9B%90%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90,37.282533,126.970760/%EC%9D%B8%EC%B2%9C%EA%B5%AD%EC%A0%9C%EA%B3%B5%ED%95%AD%20%EC%A0%9C1%EC%97%AC%EA%B0%9D%ED%84%B0%EB%AF%B8%EB%84%90,37.449692,126.452404" target="_blank" rel="noopener">카카오맵 대중교통 길찾기 ↗</a>
+        </div>
+      </article>
+
+      <article class="glass fcard fcard-parking">
+        <header class="fcard-head">
+          <span class="fcard-ico" aria-hidden="true">P</span>
+          <div><h3>P4 상주직원 장기주차장</h3><small>인천국제공항 제1여객터미널 P4주차장</small></div>
+        </header>
+        <ul class="fcard-list">
+          <li><span>좌표</span><b>37.441863, 126.452749 (Google Maps 검증)</b></li>
+          <li><span>위치</span><b>T1 여객터미널 남동쪽 · 터미널까지 주차·셔틀 15~25분 포함</b></li>
+          <li><span>요금 기준</span><b>무료 정기권 0원 / 유료 정기권 월 50,000원 (출근 일수 무관)</b></li>
+          <li><span>장기주차</span><b>저공해 2종 50% 4,500원/일 · 정가 9,000원/일</b></li>
+        </ul>
+        <div class="fcard-actions">
+          <button type="button" class="btn-ghost btn-sm" data-demo-focus="p4">지도에서 P4 보기</button>
+        </div>
+      </article>
+
+      <article class="glass fcard fcard-parking">
+        <header class="fcard-head">
+          <span class="fcard-ico" aria-hidden="true">P</span>
+          <div><h3>T1 장기주차장 (P1~P3 · 타워)</h3><small>제1여객터미널 장기주차장 3곳 · Kakao Map 좌표</small></div>
+        </header>
+        <ul class="fcard-list">
+          <li><span>P1 장기주차장</span><b>37.446513, 126.458372 · 인천 영종구 운서동 2851</b></li>
+          <li><span>P2 장기주차장</span><b>37.443459, 126.453730 · 인천 영종구 운서동 2851</b></li>
+          <li><span>P3 장기주차장</span><b>37.445144, 126.457498 · 인천 영종구 운서동 2851</b></li>
+          <li><span>지도 표시</span><b>P2 기준 대표 마커 + P1~P3 좌표 안내 · 전화 032-741-6017</b></li>
+        </ul>
+        <div class="fcard-actions">
+          <button type="button" class="btn-ghost btn-sm" data-demo-focus="longterm">지도에서 P1~P3 보기</button>
+        </div>
+      </article>
+
+      <article class="glass fcard fcard-bus">
+        <header class="fcard-head">
+          <span class="fcard-ico" aria-hidden="true">B</span>
+          <div><h3>4100번 공항버스</h3><small>서수원버스터미널 ↔ 인천공항 T1</small></div>
+        </header>
+        <ul class="fcard-list">
+          <li><span>운임 (편도)</span><b>일반 16,400원 · 상주 20% 할인 이론가 13,120원*</b></li>
+          <li><span>운행 시간</span><b>첫차 서수원 04:50 · T1 막차 23:10</b></li>
+          <li><span>소요 시간</span><b>대기 10~15분 + 주행 65분(정체 80분) = 편도 75~95분</b></li>
+          <li><span>하차</span><b>T1 3층 바로 하차 · 주차·셔틀 불필요</b></li>
+        </ul>
+        <div class="fcard-actions">
+          <a class="btn-ghost btn-sm" id="kakaoCarLink2" href="https://map.kakao.com/link/by/car/%EC%84%9C%EC%88%98%EC%9B%90%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90,37.282533,126.970760/%EC%9D%B8%EC%B2%9C%EA%B5%AD%EC%A0%9C%EA%B3%B5%ED%95%AD%20%EC%A0%9C1%EC%97%AC%EA%B0%9D%ED%84%B0%EB%AF%B8%EB%84%90,37.449692,126.452404" target="_blank" rel="noopener">카카오맵 길찾기 열기 ↗</a>
+        </div>
+      </article>
+    </div>
   </section>
 
   <!-- ── Baseline data ────────────────────────────────── -->
@@ -274,6 +440,8 @@
     <div class="glass table">
       <div class="trow-h"><span>항목</span><span>값</span><span>기준 · 출처</span></div>
       <div class="trow"><span>편도 / 왕복 거리</span><span><b>66.3 km</b> / 132.6 km</span><span>TMAP 평일 07:30 기준 · 20일 2,652 km</span></div>
+      <div class="trow"><span>실제 도로 경로 형상</span><span><b>64.2 km</b> · 59.7분</span><span>OSRM / OpenStreetMap · 인천대교 경유 (인천대교고속도로 18.1 km)</span></div>
+      <div class="trow"><span>TMAP 대조 (실시간)</span><span><b>65.2 km</b> · 59분</span><span>TMAP driving · 인천대교고속도로 18.5 km 경유</span></div>
       <div class="trow"><span>자차 주행 시간</span><span><b>69분</b></span><span>+ P4·장기 주차·셔틀 15~25분 = 편도 85~95분</span></div>
       <div class="trow"><span>4100번 주행 시간</span><span><b>65분</b> (정체 80분)</span><span>+ 대기 10~15분 = 편도 75~95분 · T1 3층 하차</span></div>
       <div class="trow"><span>휘발유 가격</span><span><b>1,796.25원/L</b></span><span>오피넷 경기 평균 · 2026-12-31 12:00</span></div>
@@ -290,15 +458,16 @@
   </section>
 
   <footer class="foot">
-    <p><b>실측/공고 데이터</b> — 거리·주행 시간(TMAP 2026-12-31 평일 07:30), 휘발유 가격(오피넷 경기 평균 2026-12-31 12:00), 주차 요금(인천공항 주차 안내), 4100번 운임(2026-10-01 조정 공고), 버스 운행 시간표.</p>
+    <p><b>실측/공고 데이터</b> — 거리·주행 시간(TMAP 2026-12-31 평일 07:30), 실제 경로 형상(OSRM/OpenStreetMap, 인천대교 경유 64.2 km · 59.7분), TMAP 실시간 대조(65.2 km · 59분), 휘발유 가격(오피넷 경기 평균 2026-12-31 12:00), 주차 요금(인천공항 주차 안내), 4100번 운임(2026-10-01 조정 공고), 버스 운행 시간표.</p>
     <p><b>추정치 *</b> — 감가·소모품(km당 100~120원, 기본 110원), 4100번 상주 20% 할인 이론가(13,120원, 현장 절사 여부 확인 필요). 실제 금액과 다를 수 있습니다.</p>
     <p><b>계산 모델</b> — 슬라이더 값으로 즉시 재계산됩니다. 유료 정기권은 월 50,000원 고정, 장기주차는 일수 × 일 요금, 4100번은 편도 운임 × 2 × 일수. 토글 ON 시 자차 4개 시나리오에 감가·소모품(km당 × 총 주행거리)이 가산되며, '자차 총기회비용' 막대는 항상 유료 정기권 + 감가·소모품 기준입니다.</p>
-    <p class="foot-dim">본 페이지는 개인 참고용 비교 도구이며 인천공항공사·버스 운수사와 무관합니다. · 서수원 ↔ 인천공항 T1 3D 비교 툴 · 2026.12.31</p>
+    <p><b>지도·경로 출처</b> — 3D 지도: MapLibre GL JS + OpenFreeMap (OpenMapTiles/OpenStreetMap) 벡터 타일. 도로 경로: OSRM public routing API (© OpenStreetMap contributors, ODbL). 카카오맵 2D 탭: 사용자가 이 브라우저 localStorage에 저장한 본인 JavaScript 키로만 동작하며 페이지·서버·저장소에 키를 저장하지 않습니다.</p>
+    <p class="foot-dim">본 페이지는 개인 참고용 비교 도구이며 인천공항공사·버스 운수사와 무관합니다. · 서수원 ↔ 인천공항 T1 실제 지도 비교 툴 · 2026.12.31</p>
   </footer>
 </main>
 
-<script src="vendor/three.min.js"></script>
-<script src="scene.js"></script>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="map3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
