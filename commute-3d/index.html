@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a10">
+<meta name="description" content="서수원터미널 ↔ 인천공항 T1 출퇴근: 자차(아이오닉 HEV) vs 4100번 공항버스의 거리·시간·비용을 3D로 비교하는 인터랙티브 계산 툴 (2026-12-31 기준).">
+<title>서수원터미널 ↔ 인천공항 T1 · 3D 비교 툴</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1220'/%3E%3Cpath d='M12 42 L32 12 L52 42' fill='none' stroke='%233ea6ff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='46' r='5' fill='%23ff6b4a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="20" height="20"><path d="M5 22 L16 6 L27 22" fill="none" stroke="#3ea6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="24" r="3" fill="#ff6b4a"/></svg>
+      </span>
+      <span class="brand-txt">
+        <b>서수원 ↔ 인천공항 T1</b>
+        <small>3D 출퇴근 비교 툴</small>
+      </span>
+    </div>
+    <div class="topbar-meta">
+      <span class="chip chip-date">기준일 2026.12.31</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ── Hero ─────────────────────────────────────────── -->
+  <section class="hero">
+    <div class="kicker"><span class="kicker-dot"></span>COMMUTE 3D · 자차 vs 4100번 공항버스</div>
+    <h1>서수원터미널 <span class="h1-arrow">↔</span> 인천공항 T1<br><span class="h1-grad">거리·시간·비용 3D 비교</span></h1>
+    <p class="hero-sub">드래그로 회전하고, 슬라이더로 조건을 바꾸면 3D 디오라마와 3D 비용 막대가 즉시 다시 계산됩니다.</p>
+  </section>
+
+  <!-- ── 3D Stage ─────────────────────────────────────── -->
+  <section class="stage-wrap">
+    <div class="stage" id="stage" data-view="all">
+      <canvas id="gl" aria-label="서수원터미널에서 인천공항 T1까지의 3D 경로 디오라마. 드래그로 회전, 스크롤로 확대할 수 있습니다." role="img"></canvas>
+      <div class="labels" id="labels" aria-hidden="true"></div>
+
+      <div class="stage-top">
+        <div class="presets" role="tablist" aria-label="3D 화면 프리셋">
+          <button type="button" class="preset is-active" data-view="all" role="tab" aria-selected="true">전체 3D 뷰</button>
+          <button type="button" class="preset" data-view="time" role="tab" aria-selected="false">거리·시간 비교</button>
+          <button type="button" class="preset" data-view="cost" role="tab" aria-selected="false">비용 3D 막대</button>
+        </div>
+      </div>
+
+      <div class="legend" id="legend">
+        <span class="lg"><i style="--c:#3ea6ff"></i>자차 · 아이오닉 HEV</span>
+        <span class="lg"><i style="--c:#ff8a3d"></i>4100번 공항버스</span>
+        <span class="lg"><i style="--c:#3ddc97"></i>출발 · 도착</span>
+      </div>
+
+      <div class="stage-hint" aria-hidden="true">드래그 회전 · 휠/핀치 확대 · 우클릭/두 손가락 이동</div>
+
+      <div class="stage-zoom" role="group" aria-label="카메라 줌">
+        <button type="button" id="zoomIn" aria-label="확대">+</button>
+        <button type="button" id="zoomOut" aria-label="축소">−</button>
+        <button type="button" id="resetView" aria-label="현재 프리셋 시점으로 초기화">⟲</button>
+      </div>
+
+      <!-- 거리·시간 비교 HUD -->
+      <div class="hud hud-time" id="hudTime" aria-hidden="true">
+        <div class="hud-head"><span class="hud-k">편도 시간 비교</span><span class="hud-note">0 – 100분 스케일</span></div>
+        <div class="hrow">
+          <div class="hrow-top"><span class="hname car"><i></i>자차</span><b>85~95분</b></div>
+          <div class="htrack"><i class="hrange car" style="left:85%;width:10%"></i></div>
+          <div class="hsub">주행 69분 + 주차·셔틀 15~25분</div>
+        </div>
+        <div class="hrow">
+          <div class="hrow-top"><span class="hname bus"><i></i>4100번</span><b>75~95분</b></div>
+          <div class="htrack"><i class="hrange bus" style="left:75%;width:20%"></i></div>
+          <div class="hsub">대기 10~15분 + 주행 65~80분 · 3층 바로 하차</div>
+        </div>
+        <div class="hfoot">왕복 자차 170~190분 · 버스 150~190분<br>첫차 서수원 04:50 · T1 막차 23:10</div>
+      </div>
+
+      <!-- 비용 3D 막대 HUD -->
+      <div class="hud hud-cost" id="hudCost" aria-hidden="true">
+        <div class="hud-k">비용 3D 막대</div>
+        <div class="hud-cost-line"><b id="hudDays">20일</b> 기준 총비용<span class="only-wide"> <span class="sep">·</span> 막대를 탭하면 상세</span><span class="sep"> · </span>세로축 <span id="hudMax">100만원</span></div>
+      </div>
+
+      <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+
+      <div class="stage-fallback" id="stageFallback" hidden>
+        <b>이 브라우저에서는 3D(WebGL)를 표시할 수 없습니다.</b>
+        <span>아래 비용 표와 시간 비교 카드는 그대로 사용할 수 있습니다.</span>
+      </div>
+    </div>
+
+    <!-- Verdict -->
+    <div class="verdict" id="verdict" aria-live="polite">
+      <div class="verdict-icon" aria-hidden="true">≋</div>
+      <div class="verdict-body">
+        <div class="verdict-k">한 줄 결론 · <span id="verdictDays">20일</span> 기준</div>
+        <div class="verdict-main" id="verdictMain">계산 중…</div>
+        <div class="verdict-sub" id="verdictSub"></div>
+      </div>
+      <button type="button" class="btn-ghost" id="jumpCost">비용 3D 막대 보기 →</button>
+    </div>
+  </section>
+
+  <!-- ── KPI cards ────────────────────────────────────── -->
+  <section class="kpis" aria-label="핵심 요약">
+    <article class="kpi">
+      <div class="kpi-k">주행 거리</div>
+      <div class="kpi-v"><span id="kpiKm">2,652</span><small>km</small></div>
+      <div class="kpi-s" id="kpiKmSub">편도 66.3 km · 왕복 132.6 km · 20일</div>
+    </article>
+    <article class="kpi kpi-car">
+      <div class="kpi-k">자차 편도</div>
+      <div class="kpi-v">85~95<small>분</small></div>
+      <div class="kpi-s">주행 69분 + P4·장기 주차·셔틀 15~25분</div>
+    </article>
+    <article class="kpi kpi-bus">
+      <div class="kpi-k">4100번 편도</div>
+      <div class="kpi-v">75~95<small>분</small></div>
+      <div class="kpi-s">주행 65분(정체 80분) + 대기 10~15분 · 3층 바로 하차</div>
+    </article>
+    <article class="kpi kpi-save">
+      <div class="kpi-k">버스 상주할인 vs 자차 총기회비용</div>
+      <div class="kpi-v" id="kpiDiff">−27.2<small>만원</small></div>
+      <div class="kpi-s" id="kpiDiffSub">20일 기준 · 자차 유료 정기권 + 감가·소모품 대비</div>
+    </article>
+  </section>
+
+  <!-- ── Calculator ───────────────────────────────────── -->
+  <section class="calc" id="calc">
+    <div class="sec-head">
+      <div>
+        <div class="kicker"><span class="kicker-dot"></span>CALCULATOR</div>
+        <h2>조건을 바꿔서 직접 계산해 보기</h2>
+      </div>
+      <button type="button" class="btn-ghost" id="resetCalc">기본값 복원</button>
+    </div>
+
+    <div class="calc-grid">
+      <!-- controls -->
+      <div class="glass controls">
+        <div class="ctl" style="--accent:#3ea6ff">
+          <div class="ctl-head">
+            <label for="days">출근 일수</label>
+            <span class="ctl-val"><input type="number" id="daysNum" min="1" max="30" step="1" inputmode="numeric" aria-label="출근 일수 직접 입력"><em>일</em></span>
+          </div>
+          <input type="range" id="days" min="1" max="30" step="1" value="20">
+          <div class="ctl-range"><span>1일</span><span>30일</span></div>
+        </div>
+
+        <div class="ctl" style="--accent:#3ddc97">
+          <div class="ctl-head">
+            <label for="mpg">연비</label>
+            <span class="ctl-val"><input type="number" id="mpgNum" min="8" max="30" step="0.5" inputmode="decimal" aria-label="연비 직접 입력"><em>km/L</em></span>
+          </div>
+          <input type="range" id="mpg" min="8" max="30" step="0.5" value="21">
+          <div class="ctl-range"><span>8</span><span>30 km/L</span></div>
+        </div>
+
+        <div class="ctl" style="--accent:#ffb020">
+          <div class="ctl-head">
+            <label for="fuelPrice">기름값</label>
+            <span class="ctl-val"><input type="number" id="fuelPriceNum" min="1200" max="2600" step="0.25" inputmode="decimal" aria-label="기름값 직접 입력"><em>원/L</em></span>
+          </div>
+          <input type="range" id="fuelPrice" min="1200" max="2600" step="0.25" value="1796.25">
+          <div class="ctl-range"><span>1,200</span><span>2,600</span></div>
+        </div>
+
+        <div class="ctl" style="--accent:#b08cff">
+          <div class="ctl-head">
+            <label for="tollRT">통행료 (왕복)</label>
+            <span class="ctl-val"><input type="number" id="tollRTNum" min="0" max="30000" step="100" inputmode="numeric" aria-label="통행료 왕복 직접 입력"><em>원</em></span>
+          </div>
+          <input type="range" id="tollRT" min="0" max="30000" step="100" value="11400">
+          <div class="ctl-range"><span>0</span><span>30,000</span></div>
+        </div>
+
+        <div class="ctl" style="--accent:#ff7a59">
+          <div class="ctl-head">
+            <label for="wearPerKm">감가·소모품</label>
+            <span class="ctl-val"><input type="number" id="wearPerKmNum" min="0" max="250" step="5" inputmode="numeric" aria-label="km당 감가·소모품 직접 입력"><em>원/km</em></span>
+          </div>
+          <input type="range" id="wearPerKm" min="0" max="250" step="5" value="110">
+          <div class="ctl-range"><span>0</span><span>250 원/km</span></div>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-title">감가·소모품 포함</div>
+            <div class="toggle-sub">ON 이면 자차 4개 시나리오에 <span id="toggleWearTxt">110원/km</span>를 더합니다</div>
+          </div>
+          <button type="button" class="switch" id="wearToggle" role="switch" aria-checked="false" aria-label="감가·소모품 포함"><i></i></button>
+        </div>
+      </div>
+
+      <!-- 7-scenario list -->
+      <div class="glass costlist">
+        <div class="costlist-head">
+          <div>
+            <h3>시나리오별 비용 <span class="muted" id="listDays">20일 기준</span></h3>
+            <p class="costlist-sub">막대는 7개 시나리오를 같은 스케일로 비교합니다. 항목을 누르면 3D 막대에서 선택됩니다.</p>
+          </div>
+          <span class="chip chip-est">* 감가·소모품·상주할인은 추정</span>
+        </div>
+        <div class="cost-rows" id="costRows"></div>
+        <div class="costlist-foot" id="costFoot">유료 정기권은 월 50,000원 고정(출근 일수 무관) · '자차 총기회비용'은 유료 정기권 + 감가·소모품 기준 · 4100번 상주 20% 할인은 이론가</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Time comparison ──────────────────────────────── -->
+  <section class="times" aria-label="출퇴근 시간 비교">
+    <div class="sec-head">
+      <div>
+        <div class="kicker"><span class="kicker-dot"></span>DISTANCE · TIME</div>
+        <h2>거리와 출퇴근 시간</h2>
+      </div>
+      <span class="chip">편도 66.3 km · 왕복 132.6 km</span>
+    </div>
+
+    <div class="time-grid">
+      <article class="glass tcard tcard-car">
+        <header class="tcard-head">
+          <span class="tcard-dot" style="--c:#3ea6ff"></span>
+          <div><h3>자차 · 아이오닉 HEV</h3><small>주행 69분 + 주차·셔틀 15~25분</small></div>
+          <b class="tcard-badge">편도 85~95분</b>
+        </header>
+        <div class="tbar" role="img" aria-label="자차 편도 시간 구성: 주행 69분, 주차·셔틀 15~25분">
+          <div class="tseg drive" style="flex:69"><b>주행 69분</b><small>TMAP 평일 07:30</small></div>
+          <div class="tseg wait" style="flex:22"><b>주차·셔틀</b><small>15~25분</small></div>
+        </div>
+        <dl class="tstats">
+          <div><dt>왕복</dt><dd>170~190분</dd></div>
+          <div><dt><span id="carHoursDays">20일</span> 누적</dt><dd id="carHours">56.7~63.3시간</dd></div>
+          <div><dt>주차</dt><dd>P4 상주직원 · 장기주차장</dd></div>
+        </dl>
+      </article>
+
+      <article class="glass tcard tcard-bus">
+        <header class="tcard-head">
+          <span class="tcard-dot" style="--c:#ff8a3d"></span>
+          <div><h3>4100번 공항버스</h3><small>대기 10~15분 + 주행 65분(정체 80분)</small></div>
+          <b class="tcard-badge">편도 75~95분</b>
+        </header>
+        <div class="tbar" role="img" aria-label="4100번 버스 편도 시간 구성: 대기 10~15분, 주행 65~80분">
+          <div class="tseg wait" style="flex:13"><b>대기</b><small>10~15분</small></div>
+          <div class="tseg drive bus" style="flex:72"><b>주행 65~80분</b><small>정체 시 80분</small></div>
+        </div>
+        <dl class="tstats">
+          <div><dt>왕복</dt><dd>150~190분</dd></div>
+          <div><dt><span id="busHoursDays">20일</span> 누적</dt><dd id="busHours">50.0~63.3시간</dd></div>
+          <div><dt>하차</dt><dd>T1 3층 바로 하차 · 피로 0</dd></div>
+        </dl>
+        <p class="tnote">첫차 서수원 <b>04:50</b> · T1 막차 <b>23:10</b> — 이외 심야 시간대는 운행이 없어 자차가 필요합니다.</p>
+      </article>
+    </div>
+    <p class="footnote">구간 막대 길이는 이해를 돕기 위한 개략 비율이며, 소요 시간은 TMAP 평일 07:30 기준 주행 시간에 대기·주차 시간을 더한 범위값입니다.</p>
+  </section>
+
+  <!-- ── Baseline data ────────────────────────────────── -->
+  <section class="data" aria-label="검증 기준 데이터">
+    <div class="sec-head">
+      <div>
+        <div class="kicker"><span class="kicker-dot"></span>BASELINE DATA</div>
+        <h2>기준 데이터 (2026-12-31)</h2>
+      </div>
+      <span class="chip chip-date">실측 · 공고 기준</span>
+    </div>
+    <div class="glass table">
+      <div class="trow-h"><span>항목</span><span>값</span><span>기준 · 출처</span></div>
+      <div class="trow"><span>편도 / 왕복 거리</span><span><b>66.3 km</b> / 132.6 km</span><span>TMAP 평일 07:30 기준 · 20일 2,652 km</span></div>
+      <div class="trow"><span>자차 주행 시간</span><span><b>69분</b></span><span>+ P4·장기 주차·셔틀 15~25분 = 편도 85~95분</span></div>
+      <div class="trow"><span>4100번 주행 시간</span><span><b>65분</b> (정체 80분)</span><span>+ 대기 10~15분 = 편도 75~95분 · T1 3층 하차</span></div>
+      <div class="trow"><span>휘발유 가격</span><span><b>1,796.25원/L</b></span><span>오피넷 경기 평균 · 2026-12-31 12:00</span></div>
+      <div class="trow"><span>통행료</span><span><b>왕복 11,400원</b></span><span>계산 기본 입력값</span></div>
+      <div class="trow"><span>주차 · 무료 정기권</span><span><b>0원</b></span><span>무료 정기권 기준</span></div>
+      <div class="trow"><span>주차 · 유료 정기권</span><span><b>월 50,000원</b></span><span>월 고정 (출근 일수와 무관)</span></div>
+      <div class="trow"><span>주차 · 장기 50%</span><span><b>4,500원/일</b></span><span>저공해 2종 (정가 9,000원의 50%)</span></div>
+      <div class="trow"><span>주차 · 장기 정가</span><span><b>9,000원/일</b></span><span>인천공항 장기주차장</span></div>
+      <div class="trow"><span>4100번 일반 운임</span><span><b>16,400원</b> (편도)</span><span>2026-10-01 운임 조정</span></div>
+      <div class="trow"><span>4100번 상주 할인 *</span><span><b>13,120원</b> (편도)</span><span>20% 할인 이론가 · 절사 여부 현장 확인 필요</span></div>
+      <div class="trow"><span>4100번 운행 시간</span><span>첫차 <b>04:50</b> · 막차 <b>23:10</b></span><span>서수원 첫차 / T1 막차</span></div>
+      <div class="trow"><span>감가·소모품 *</span><span><b>110원/km</b> (100~120)</span><span>추정치 · 타이어·오일·정비·감가</span></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p><b>실측/공고 데이터</b> — 거리·주행 시간(TMAP 2026-12-31 평일 07:30), 휘발유 가격(오피넷 경기 평균 2026-12-31 12:00), 주차 요금(인천공항 주차 안내), 4100번 운임(2026-10-01 조정 공고), 버스 운행 시간표.</p>
+    <p><b>추정치 *</b> — 감가·소모품(km당 100~120원, 기본 110원), 4100번 상주 20% 할인 이론가(13,120원, 현장 절사 여부 확인 필요). 실제 금액과 다를 수 있습니다.</p>
+    <p><b>계산 모델</b> — 슬라이더 값으로 즉시 재계산됩니다. 유료 정기권은 월 50,000원 고정, 장기주차는 일수 × 일 요금, 4100번은 편도 운임 × 2 × 일수. 토글 ON 시 자차 4개 시나리오에 감가·소모품(km당 × 총 주행거리)이 가산되며, '자차 총기회비용' 막대는 항상 유료 정기권 + 감가·소모품 기준입니다.</p>
+    <p class="foot-dim">본 페이지는 개인 참고용 비교 도구이며 인천공항공사·버스 운수사와 무관합니다. · 서수원 ↔ 인천공항 T1 3D 비교 툴 · 2026.12.31</p>
+  </footer>
+</main>
+
+<script src="vendor/three.min.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
